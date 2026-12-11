@@ -602,7 +602,7 @@ function toast(msg){
 /* ══════════ ☁️ 인터넷에 저장 (기기끼리 같이 보기) ══════════ */
 const SB_URL = 'https://qlqhseebdqcbistxhzuh.supabase.co';
 const SB_KEY = 'sb_publishable_H2krKYQIc1Y8dhMupAQy6g_LHg5EDVD';
-let pushTimer = null, syncing = false, lastPushed = '';
+let pushTimer = null, syncing = false, lastPushed = '', pushTries = 0;
 
 /* 헷갈리는 글자(O·0·I·1)는 빼고 만들어요 */
 function newCode(){
@@ -669,11 +669,15 @@ async function syncPull(silent){
   try{
     const R = await sbCall('log_pull', { p_code: D.sync.code });
     if(R) mergeRemote(R);
-    D.sync.at = Date.now();
+    D.sync.at = Date.now(); syncPull._try = 0;
     save(false); renderAll(); drawSync(); syncBadge('ok');
     if(!silent) toast('불러왔어요 ☁️');
     schedulePush();                        // 합친 결과를 다시 올려둬요
   }catch(e){
+    /* 클라우드가 자고 있었거나 인터넷이 약한 경우 — 몇 번 더 두드려봐요 */
+    const n = (syncPull._try = (syncPull._try || 0) + 1);
+    if(n <= 3){ syncBadge('retry'); setTimeout(()=>syncPull(silent), n * 4000); return; }
+    syncPull._try = 0;
     syncBadge('err'); if(!silent) toast('불러오기 실패 — ' + e.message);
   }
 }
@@ -696,10 +700,17 @@ async function syncPush(){
   syncing = true; syncBadge('busy');
   try{
     await sbCall('log_push', { p_code: D.sync.code, p_data: payload });
-    lastPushed = body; D.sync.at = Date.now();
+    lastPushed = body; D.sync.at = Date.now(); pushTries = 0;
     try{ localStorage.setItem(KEY, JSON.stringify(D)); }catch(e){}
     syncBadge('ok'); drawSync();
-  }catch(e){ syncBadge('err'); }
+  }catch(e){
+    /* 지하철·기내·약한 와이파이 — 포기하지 않고 계속 다시 시도해요 */
+    pushTries++;
+    syncBadge(pushTries >= 3 ? 'retry' : 'wait');
+    if(pushTries === 3) toast('인터넷이 약한가봐요. 계속 다시 올릴게요 — 기록은 폰에 안전해요 🙂');
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(syncPush, Math.min(60000, 3000 * Math.pow(2, pushTries - 1)));
+  }
   finally{ syncing = false; }
 }
 
@@ -707,7 +718,8 @@ function syncBadge(state){
   const el = $('#syncDot'); if(!el) return;
   if(!D.sync.on){ el.style.display='none'; return; }
   el.style.display = '';
-  const M = { ok:['☁️','저장됨'], busy:['🔄','저장 중'], wait:['🕒','곧 저장'], err:['⚠️','저장 실패'] };
+  const M = { ok:['☁️','저장됨'], busy:['🔄','저장 중'], wait:['🕒','곧 저장'],
+              retry:['🔁','인터넷을 기다리는 중 (기록은 폰에 안전해요)'], err:['⚠️','저장 실패'] };
   const [i,t] = M[state] || M.ok;
   el.textContent = i; el.title = t;
   el.className = 'syncdot' + (state==='err' ? ' err' : '');
@@ -1144,6 +1156,69 @@ function rmPhoto(i){ if(confirm('이 사진 뺄까요?')){ form.photos.splice(i,
 function rmRcpt(){ if(confirm('영수증 사진 뺄까요?')){ form.receipt=null; drawThumbs(); } }
 
 /* ══════════ 위치 ══════════ */
+/* 여행 제목에 도시 이름이 있으면 지도를 그 도시에서 열어요 */
+const CITY = {
+  '도쿄':[35.6812,139.7671], '동경':[35.6812,139.7671], '오사카':[34.6937,135.5023],
+  '교토':[35.0116,135.7681], '후쿠오카':[33.5902,130.4017], '삿포로':[43.0618,141.3545],
+  '나고야':[35.1709,136.8815], '오키나와':[26.2124,127.6809], '요코하마':[35.4660,139.6222],
+  '고베':[34.6901,135.1955], '나라':[34.6851,135.8048], '하코네':[35.2324,139.1069],
+  '가마쿠라':[35.3192,139.5466], '벳푸':[33.2794,131.5006], '구마모토':[32.8032,130.7079],
+  '히로시마':[34.3853,132.4553], '가나자와':[36.5613,136.6562], '센다이':[38.2600,140.8821],
+  '다카야마':[36.1461,137.2522], '닛코':[36.7199,139.6982], '오타루':[43.1907,140.9947]
+};
+/* ① 가장 최근 적은 곳 → ② 여행 제목의 도시 → ③ 도쿄역 */
+function homeView(){
+  for(let i = D.entries.length - 1; i >= 0; i--){
+    const e = D.entries[i];
+    if(e.lat) return [+e.lat, +e.lng];
+  }
+  const t = D.title || '';
+  for(const k in CITY) if(t.includes(k)) return CITY[k];
+  return [35.6812, 139.7671];
+}
+
+/* 한글로 적어도 찾아지게 — 일본 지명·가게 이름 사전 */
+const JP_ALIAS = {
+  '도쿄':'東京','도쿄역':'東京駅','신주쿠':'新宿','신주쿠교엔':'新宿御苑','가부키초':'歌舞伎町',
+  '오모이데요코초':'思い出横丁','골든가이':'ゴールデン街','도청':'東京都庁',
+  '시부야':'渋谷','시부야 스카이':'渋谷スカイ','시부야스카이':'渋谷スカイ',
+  '스크램블':'渋谷スクランブル交差点','하치코':'ハチ公前',
+  '하라주쿠':'原宿','다케시타도리':'竹下通り','메이지진구':'明治神宮','메이지신궁':'明治神宮',
+  '요요기공원':'代々木公園','오모테산도':'表参道','아오야마':'青山','캣스트리트':'キャットストリート',
+  '긴자':'銀座','유라쿠초':'有楽町','히비야':'日比谷','마루노우치':'丸の内','니혼바시':'日本橋',
+  '진보초':'神保町','황거':'皇居','황궁':'皇居','도쿄타워':'東京タワー',
+  '아사쿠사':'浅草','센소지':'浅草寺','나카미세':'仲見世通り','가미나리몬':'雷門',
+  '스카이트리':'東京スカイツリー','오시아게':'押上','스미다공원':'隅田公園',
+  '우에노':'上野','우에노공원':'上野公園','아메요코':'アメ横','야나카긴자':'谷中銀座','야나카':'谷中',
+  '아키하바라':'秋葉原','이케부쿠로':'池袋','선샤인시티':'サンシャインシティ',
+  '선샤인수족관':'サンシャイン水族館','스미다수족관':'すみだ水族館',
+  '롯폰기':'六本木','도쿄미드타운':'東京ミッドタウン','모리미술관':'森美術館',
+  '오다이바':'お台場','팀랩':'チームラボ','팀랩플래닛':'チームラボプラネッツ',
+  '팀랩보더리스':'チームラボボーダレス','츠키지':'築地場外市場','쓰키지':'築地場外市場',
+  '토요스':'豊洲市場','시모키타자와':'下北沢','나카메구로':'中目黒','메구로강':'目黒川',
+  '에비스':'恵比寿','다이칸야마':'代官山','지유가오카':'自由が丘','카구라자카':'神楽坂',
+  '고엔지':'高円寺','기치조지':'吉祥寺','이노카시라공원':'井の頭公園','지브리미술관':'三鷹の森ジブリ美術館',
+  '시나가와':'品川','디즈니랜드':'東京ディズニーランド','디즈니씨':'東京ディズニーシー',
+  '하네다공항':'羽田空港','나리타공항':'成田空港','가와고에':'川越','에노시마':'江ノ島',
+  '가와구치코':'河口湖','후지산':'富士山','요코하마':'横浜','가마쿠라':'鎌倉','하코네':'箱根',
+  '오사카':'大阪','교토':'京都','난바':'難波','도톤보리':'道頓堀','우메다':'梅田','신사이바시':'心斎橋',
+  '후시미이나리':'伏見稲荷大社','기요미즈데라':'清水寺','아라시야마':'嵐山','기온':'祇園',
+  '이치란':'一蘭','이치란라멘':'一蘭','돈키호테':'ドン・キホーテ','돈키':'ドン・キホーテ',
+  '다이소':'ダイソー','세븐일레븐':'セブンイレブン','세븐':'セブンイレブン','패밀리마트':'ファミリーマート',
+  '로손':'ローソン','스타벅스':'スターバックス','무지':'無印良品','유니클로':'ユニクロ',
+  '비쿠카메라':'ビックカメラ','요도바시':'ヨドバシカメラ','이키나리스테이크':'いきなりステーキ',
+  '스시로':'スシロー','쿠라스시':'くら寿司','모스버거':'モスバーガー','코메다':'コメダ珈琲店'
+};
+function jaName(q){
+  const s = String(q||'').trim();
+  if(!s || /[ぁ-んァ-ヶ一-龥]/.test(s)) return '';      // 이미 일본어면 그냥 둬요
+  let out = s, hit = false;
+  Object.keys(JP_ALIAS).sort((a,b)=>b.length-a.length).forEach(k=>{
+    if(out.includes(k)){ out = out.split(k).join(' ' + JP_ALIAS[k] + ' '); hit = true; }
+  });
+  return hit ? out.replace(/\s+/g,' ').trim() : '';
+}
+
 /* 여행 제목에서 지역 이름만 뽑아요 ("오사카 3박4일" → "오사카") */
 function tripRegion(){
   return (D.title||'')
@@ -1175,12 +1250,18 @@ async function geoSearch(){
   const region = tripRegion();
   $('#geoRes').innerHTML = '<div class="geo-res"><div>찾는 중이에요…</div></div>';
 
-  /* ① 일본 안에서 → ② 지역 이름을 붙여서 → ③ 전 세계 → ④ 다른 검색으로 */
+  /* ① 일본 안에서 → ② 일본어 이름으로 바꿔서 → ③ 지역 이름을 붙여서
+     → ④ 전 세계 → ⑤ 다른 검색으로 */
+  const ja   = jaName(q);
+  const jaRg = jaName(region) || region;
   let js = await nomi(q, true);
-  if(!js.length && region) js = await nomi(`${region} ${q}`, true);
-  if(!js.length)           js = await nomi(q, false);
-  if(!js.length)           js = await photon(region ? `${region} ${q}` : q);
-  if(!js.length)           js = await photon(q);
+  if(!js.length && ja)        js = await nomi(ja, true);
+  if(!js.length && ja && jaRg) js = await nomi(`${jaRg} ${ja}`, true);
+  if(!js.length && region)    js = await nomi(`${region} ${q}`, true);
+  if(!js.length)              js = await nomi(q, false);
+  if(!js.length && ja)        js = await photon(ja);
+  if(!js.length)              js = await photon(region ? `${region} ${q}` : q);
+  if(!js.length)              js = await photon(q);
 
   /* 같은 곳이 여러 번 나오면 한 번만 */
   const seen = new Set();
@@ -1817,7 +1898,7 @@ function useGPS(thenNearby){
 function pickOnMap(){
   $('#pickSheet').classList.add('on');
   setTimeout(()=>{
-    const c = form.lat ? [form.lat, form.lng] : [34.6937, 135.5023];
+    const c = form.lat ? [form.lat, form.lng] : homeView();
     if(!pickMap){
       pickMap = L.map('pickMap').setView(c, 13);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
@@ -1845,7 +1926,7 @@ function confirmPick(){
 /* ══════════ 지도 ══════════ */
 function drawMap(){
   if(!map){
-    map = L.map('map').setView([34.6937,135.5023], 12);
+    map = L.map('map').setView(homeView(), 12);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       {maxZoom:19, attribution:'© OpenStreetMap'}).addTo(map);
     layerGroup = L.layerGroup().addTo(map);
