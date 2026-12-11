@@ -4,31 +4,48 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>일본여행 기록장</title>
-<meta name="theme-color" content="#FFE8F4">
+<meta name="theme-color" content="#EEEBF8">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="여행기록">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧳</text></svg>">
+<link rel="icon" href="icon-192.png">
 <style>
 :root{
-  /* GCA 3색 */
-  --magenta:#EC008C; --blue:#00AEEF; --yellow:#FFF200;
+  /* 퍼플 · 실버 (물방울) */
+  --magenta:#8B7BD8;          /* 메인 퍼플 */
+  --deep:#6D5BC9;             /* 진한 퍼플 */
+  --blue:#8AA7CE;             /* 실버블루 */
+  --yellow:#E8E4F5;
   /* 파스텔 */
-  --p-pink:#FFE9F4; --p-blue:#E4F5FD; --p-yellow:#FFF7D4; --p-mint:#E3F7EE; --p-lilac:#F0EBFF;
+  --p-pink:#EFEBFB; --p-blue:#E7EEF7; --p-yellow:#F2F0F8; --p-mint:#E6F1EE; --p-lilac:#EDE8FA;
   /* 바탕 */
-  --bg:#FFFCF9; --card:#fff; --ink:#2B2A2E; --muted:#A69CA2; --line:#F2EAE4;
-  --shadow:0 2px 10px rgba(90,60,75,.05);
-  --shadow-up:0 4px 18px rgba(90,60,75,.09);
-  --r:20px;
+  --bg:#F5F4FA; --card:rgba(255,255,255,.72); --solid:#fff;
+  --ink:#2C2A35; --muted:#9A95A8; --line:#E6E3F0;
+  --tint:107,92,190;          /* 그림자에 쓰는 퍼플 */
+  --shadow:0 3px 14px rgba(var(--tint),.07);
+  --shadow-up:0 8px 26px rgba(var(--tint),.13);
+  --dew:inset 0 1px 0 rgba(255,255,255,.95);
+  --r:22px;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
 body{
   font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic','맑은 고딕',
               -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
-  background:var(--bg); color:var(--ink); font-size:15px; line-height:1.6;
+  background:
+    radial-gradient(760px 520px at 12% -6%,  rgba(166,150,236,.20), transparent 62%),
+    radial-gradient(620px 460px at 102% 14%, rgba(150,178,214,.20), transparent 60%),
+    radial-gradient(700px 500px at 48% 108%, rgba(196,188,232,.16), transparent 62%),
+    var(--bg);
+  background-attachment:fixed;
+  color:var(--ink); font-size:15px; line-height:1.6;
   -webkit-text-size-adjust:100%; letter-spacing:-.2px;
 }
 .cute{font-family:'Jua',var(--fallback),sans-serif;font-weight:400;letter-spacing:0}
@@ -36,16 +53,22 @@ body{
 
 /* ── 헤더 ── */
 header{
-  background:linear-gradient(135deg,#FFE3F1 0%,#FFF0E0 42%,#E2F3FD 100%);
-  padding:calc(20px + env(safe-area-inset-top)) 16px 20px;
+  background:linear-gradient(135deg,#DCD5F4 0%,#E9E7F2 46%,#DDE5EF 100%);
+  padding:calc(20px + env(safe-area-inset-top)) 16px 22px;
   position:relative;overflow:hidden;
+  border-bottom:1px solid rgba(255,255,255,.6);
+}
+/* 유리에 맺힌 물방울 */
+header::before{
+  content:'';position:absolute;left:-26px;bottom:-54px;width:150px;height:150px;border-radius:50%;
+  background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.92),rgba(255,255,255,.14) 58%,transparent 72%);
 }
 header::after{
-  content:'';position:absolute;right:-30px;top:-40px;width:150px;height:150px;
-  background:radial-gradient(circle,rgba(255,255,255,.75),transparent 70%);
+  content:'';position:absolute;right:-34px;top:-46px;width:172px;height:172px;border-radius:50%;
+  background:radial-gradient(circle at 36% 32%,rgba(255,255,255,.88),rgba(255,255,255,.10) 60%,transparent 74%);
 }
 header .inner{max-width:720px;margin:0 auto;position:relative;z-index:1}
-.brand{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:800;color:#C4477F;margin-bottom:5px}
+.brand{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:800;color:#6D5BC9;margin-bottom:5px}
 .brand .dots{display:flex;gap:3px}
 .brand .dots i{width:7px;height:7px;border-radius:50%;display:block}
 .syncdot{margin-left:auto;font-size:13px;cursor:pointer;opacity:.85;padding:0 2px}
@@ -55,72 +78,104 @@ header .inner{max-width:720px;margin:0 auto;position:relative;z-index:1}
   font-size:25px;background:transparent;border:none;color:var(--ink);
   width:100%;padding:0;outline:none;line-height:1.25;
 }
-#tripTitle::placeholder{color:#C9B9C1}
-.hdr-sub{font-size:12.5px;color:#8A7B84;margin-top:4px;font-weight:600}
+#tripTitle::placeholder{color:#B4AEC6}
+.hdr-sub{font-size:12.5px;color:#7B7490;margin-top:4px;font-weight:600}
 .hdr-stats{display:flex;gap:8px;margin-top:15px}
 .hstat{
-  flex:1;background:rgba(255,255,255,.82);border-radius:16px;padding:9px 11px;
-  box-shadow:0 2px 8px rgba(160,110,140,.08);
+  flex:1;background:rgba(255,255,255,.62);border-radius:18px;padding:10px 12px;
+  border:1px solid rgba(255,255,255,.85);
+  box-shadow:var(--dew), 0 4px 14px rgba(var(--tint),.10);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
 }
-.hstat .k{font-size:10.5px;color:#A2939B;font-weight:700}
+.hstat .k{font-size:10.5px;color:#8E89A0;font-weight:700}
 .hstat .v{font-size:17px;margin-top:1px;color:var(--ink)}
 .hstat.m .v{color:var(--magenta)}
 
 /* ── 탭 ── */
 nav.tabs{
-  position:sticky;top:0;z-index:900;background:rgba(255,252,249,.93);
-  backdrop-filter:blur(10px);padding:9px 16px;display:flex;gap:6px;
+  position:sticky;top:0;z-index:900;background:rgba(246,245,251,.78);
+  backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);padding:9px 16px;display:flex;gap:6px;
   overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line);
 }
 nav.tabs::-webkit-scrollbar{display:none}
 nav.tabs .t{
   flex:0 0 auto;padding:8px 15px;border-radius:999px;font-size:13.5px;font-weight:700;
-  color:#9A8F96;background:#fff;border:1px solid var(--line);cursor:pointer;user-select:none;
+  color:#8A849C;background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.9);
+  box-shadow:var(--dew),0 2px 7px rgba(var(--tint),.06);cursor:pointer;user-select:none;
   white-space:nowrap;transition:.15s;
 }
-nav.tabs .t.on{color:#fff;background:var(--magenta);border-color:var(--magenta);box-shadow:0 3px 10px rgba(236,0,140,.28)}
+nav.tabs .t.on{color:#fff;background:linear-gradient(145deg,#9A8AE4,#6D5BC9);border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 13px rgba(var(--tint),.34)}
 section.page{display:none;padding-top:18px}
 section.page.on{display:block;animation:fade .22s ease}
 @keyframes fade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 
 /* ── 공통 ── */
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+.card{
+  background:var(--card);border:1px solid rgba(255,255,255,.92);border-radius:var(--r);
+  padding:16px;margin-bottom:12px;box-shadow:var(--dew),var(--shadow);
+  backdrop-filter:blur(14px) saturate(1.25);-webkit-backdrop-filter:blur(14px) saturate(1.25);
+}
 .card h3{margin:0 0 12px;font-size:15px;color:var(--ink);display:flex;align-items:center;gap:6px}
-label.f{display:block;font-size:12px;font-weight:800;color:#8A7B84;margin:14px 0 6px}
+label.f{display:block;font-size:12px;font-weight:800;color:#7B7490;margin:14px 0 6px}
 label.f:first-child{margin-top:0}
 input[type=text],input[type=number],input[type=date],input[type=time],textarea,select{
   width:100%;padding:11px 13px;border:1.5px solid var(--line);border-radius:14px;
-  font-size:15px;font-family:inherit;background:#FFFDFB;color:var(--ink);outline:none;transition:.15s;
+  font-size:15px;font-family:inherit;background:rgba(255,255,255,.78);color:var(--ink);outline:none;transition:.15s;
 }
-input:focus,textarea:focus,select:focus{border-color:#FFB8DC;background:#fff;box-shadow:0 0 0 4px rgba(236,0,140,.07)}
+input:focus,textarea:focus,select:focus{border-color:#B6A9EE;background:#fff;box-shadow:0 0 0 4px rgba(var(--tint),.10)}
 textarea{resize:vertical;min-height:70px;line-height:1.65}
 .btn{
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
-  padding:12px 18px;border-radius:999px;border:none;background:var(--magenta);color:#fff;
+  padding:12px 18px;border-radius:999px;border:none;color:#fff;
+  background:linear-gradient(145deg,#9A8AE4,#6D5BC9);
   font-size:14.5px;font-weight:800;font-family:inherit;cursor:pointer;transition:.15s;
-  box-shadow:0 3px 12px rgba(236,0,140,.26);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 5px 15px rgba(var(--tint),.30);
 }
 .btn:active{transform:scale(.97)}
-.btn.sec{background:#fff;color:#7E727A;border:1.5px solid var(--line);box-shadow:none}
-.btn.blue{background:var(--blue);box-shadow:0 3px 12px rgba(0,174,239,.26)}
-.btn.gray{background:#8D8189;box-shadow:none}
+.btn.sec{background:rgba(255,255,255,.85);color:#6F6885;border:1.5px solid rgba(255,255,255,.95);box-shadow:var(--dew),0 2px 8px rgba(var(--tint),.07)}
+.btn.blue{background:linear-gradient(145deg,#A3BCDC,#7693BC);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 5px 15px rgba(120,145,190,.28)}
+.btn.gray{background:linear-gradient(145deg,#B9B6C6,#9A96AC);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 3px 10px rgba(var(--tint),.14)}
 .btn.sm{padding:8px 14px;font-size:13px}
 .btn.nw{white-space:nowrap;padding:9px 4px;font-size:12.5px;letter-spacing:-.4px}
 .btn.full{width:100%}
-.btn.danger{background:#fff;color:#E0576B;border:1.5px solid #FBDDE2;box-shadow:none}
+.btn.danger{background:rgba(255,255,255,.9);color:#D2697F;border:1.5px solid #F0DCE3;box-shadow:none}
 .row{display:flex;gap:8px}
 .row>*{flex:1;min-width:0}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{
-  padding:8px 13px;border-radius:999px;border:1.5px solid var(--line);background:#fff;
-  font-size:13px;font-weight:700;cursor:pointer;color:#8A7B84;user-select:none;transition:.13s;
+  padding:8px 13px;border-radius:999px;border:1.5px solid rgba(255,255,255,.92);
+  background:rgba(255,255,255,.72);box-shadow:var(--dew),0 2px 7px rgba(var(--tint),.06);
+  font-size:13px;font-weight:700;cursor:pointer;color:#7B7490;user-select:none;transition:.13s;
 }
 .chip.on{color:#fff;border-color:transparent;transform:translateY(-1px)}
-.chip.on{background:var(--magenta);box-shadow:0 3px 9px rgba(236,0,140,.25)}
-.chip.blue.on{background:var(--blue);box-shadow:0 3px 9px rgba(0,174,239,.25)}
+.chip.on{background:linear-gradient(145deg,#9A8AE4,#6D5BC9);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 4px 12px rgba(var(--tint),.30)}
+.chip.blue.on{background:linear-gradient(145deg,#A3BCDC,#7693BC);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 4px 12px rgba(120,145,190,.28)}
 .muted{color:var(--muted);font-size:12.5px;line-height:1.6}
 .hr{height:1px;background:var(--line);margin:15px 0}
 .ok{color:#17A05B;font-size:12.5px;font-weight:800}
+
+/* ── 📲 홈 화면 앱 안내 ── */
+.instcard{
+  display:flex;gap:12px;align-items:flex-start;
+  background:linear-gradient(145deg,rgba(255,255,255,.86),rgba(238,234,252,.80));
+  border:1px solid rgba(255,255,255,.95);border-radius:var(--r);padding:15px;margin-bottom:12px;
+  box-shadow:var(--dew),var(--shadow-up);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+}
+.instcard .ic{
+  width:42px;height:42px;flex:0 0 42px;border-radius:50%;display:grid;place-items:center;font-size:21px;
+  background:radial-gradient(circle at 34% 28%,#fff,#DDD6F6 62%,#C3B8EC);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 4px 12px rgba(var(--tint),.22);
+}
+.instcard .howto{
+  font-size:12.5px;line-height:1.75;color:#5F5878;
+  background:rgba(255,255,255,.75);border:1px dashed #CFC7EA;border-radius:14px;padding:9px 11px;
+}
+.okcard{
+  background:linear-gradient(145deg,rgba(255,255,255,.86),rgba(232,241,238,.80));
+  border:1px solid rgba(255,255,255,.95);border-radius:var(--r);padding:13px 15px;margin-bottom:12px;
+  font-size:12.8px;color:#4D6F60;box-shadow:var(--dew),var(--shadow);
+}
 
 /* ── 기록 ── */
 .daygroup{margin-bottom:24px}
@@ -145,7 +200,7 @@ textarea{resize:vertical;min-height:70px;line-height:1.65}
 .entry .time{font-size:11.5px;font-weight:800;color:var(--blue);font-variant-numeric:tabular-nums}
 .entry .place{font-size:16px;font-weight:800;line-height:1.35;word-break:keep-all}
 .entry .tagline{
-  font-size:13.5px;color:#C4477F;font-weight:700;margin-top:3px;line-height:1.5;
+  font-size:13.5px;color:#6D5BC9;font-weight:700;margin-top:3px;line-height:1.5;
   word-break:keep-all;
 }
 .entry .amt{text-align:right;white-space:nowrap;flex:0 0 auto}
@@ -168,10 +223,10 @@ textarea{resize:vertical;min-height:70px;line-height:1.65}
 .revbox .r .s{font-size:11.5px;font-weight:800;color:#F5B924}
 .revbox .hd{padding:9px 12px;background:var(--p-blue);font-size:12px;font-weight:800;color:#0A6E93}
 .entry .meta{margin-top:9px;display:flex;gap:5px;flex-wrap:wrap;align-items:center}
-.tag{font-size:11px;font-weight:800;background:#F8F4F1;color:#9A8F96;padding:3px 9px;border-radius:8px;text-decoration:none}
-.tag.a{background:var(--p-pink);color:#C4477F}
+.tag{font-size:11px;font-weight:800;background:#F1EFF7;color:#8A849C;padding:3px 9px;border-radius:8px;text-decoration:none}
+.tag.a{background:var(--p-pink);color:#6D5BC9}
 .tag.b{background:var(--p-blue);color:#0089BC}
-.tag.w{background:#FFF0F0;color:#D96A79}
+.tag.w{background:#F6ECF0;color:#C0697F}
 .thumbs{display:flex;gap:7px;margin-top:10px;flex-wrap:wrap}
 .thumbs img{width:66px;height:66px;object-fit:cover;border-radius:14px;border:1.5px solid var(--line);cursor:pointer;display:block}
 .thumbs .rc{position:relative;display:block}
@@ -200,8 +255,8 @@ textarea{resize:vertical;min-height:70px;line-height:1.65}
 .bigsum .jpy{font-size:13px;color:var(--muted);font-weight:700;margin-top:4px}
 .bar{margin-bottom:11px}
 .bar .l{display:flex;font-size:13px;font-weight:800;margin-bottom:4px;gap:6px}
-.bar .l .r{margin-left:auto;font-variant-numeric:tabular-nums;color:#9A8F96;font-weight:700}
-.bar .track{height:10px;background:#F6F1ED;border-radius:99px;overflow:hidden}
+.bar .l .r{margin-left:auto;font-variant-numeric:tabular-nums;color:#8A849C;font-weight:700}
+.bar .track{height:10px;background:#EDEBF5;border-radius:99px;overflow:hidden}
 .bar .fill{height:100%;border-radius:99px;transition:width .4s ease}
 table.tb{width:100%;border-collapse:collapse;font-size:13.5px}
 table.tb th,table.tb td{padding:9px 4px;border-bottom:1px solid var(--line);text-align:left}
@@ -217,17 +272,17 @@ pre.out{
 }
 
 /* ── 시트 ── */
-.sheet{position:fixed;inset:0;background:rgba(60,40,50,.4);z-index:2000;display:none;align-items:flex-end;justify-content:center;backdrop-filter:blur(2px)}
+.sheet{position:fixed;inset:0;background:rgba(48,42,70,.42);z-index:2000;display:none;align-items:flex-end;justify-content:center;backdrop-filter:blur(3px)}
 .sheet.on{display:flex}
 .sheet .box{
   background:var(--bg);width:100%;max-width:720px;max-height:92vh;overflow:auto;
   border-radius:26px 26px 0 0;padding:10px 16px calc(26px + env(safe-area-inset-bottom));
-  box-shadow:0 -8px 30px rgba(80,50,65,.18);animation:up .26s cubic-bezier(.3,1,.5,1);
+  box-shadow:0 -8px 30px rgba(var(--tint),.20);animation:up .26s cubic-bezier(.3,1,.5,1);
 }
 @keyframes up{from{transform:translateY(40px);opacity:.5}to{transform:none;opacity:1}}
-.grip{width:40px;height:4px;background:#E8DED6;border-radius:99px;margin:0 auto 12px}
+.grip{width:40px;height:4px;background:#DEDAEC;border-radius:99px;margin:0 auto 12px}
 .sheet .box h2{margin:0 0 3px;font-size:19px}
-.lightbox{position:fixed;inset:0;background:rgba(20,10,15,.92);z-index:3000;display:none;align-items:center;justify-content:center;padding:16px}
+.lightbox{position:fixed;inset:0;background:rgba(22,18,34,.93);z-index:3000;display:none;align-items:center;justify-content:center;padding:16px}
 .lightbox.on{display:flex}
 .lightbox img{max-width:100%;max-height:92vh;border-radius:14px}
 
@@ -259,7 +314,7 @@ pre.out{
   <div class="inner">
     <div class="brand">
       <span class="dots">
-        <i style="background:#EC008C"></i><i style="background:#00AEEF"></i><i style="background:#FFF200"></i>
+        <i style="background:#8B7BD8"></i><i style="background:#A8B6D4"></i><i style="background:#D8D4E8"></i>
       </span>
       일본여행 기록장
       <span id="syncDot" class="syncdot" style="display:none" onclick="goSync()"></span>
@@ -286,6 +341,7 @@ pre.out{
 
 <!-- ═══ 기록 ═══ -->
 <section class="page on" id="p-log">
+  <div id="installBox"></div>
   <div id="warnBox"></div>
   <div id="logList"></div>
 </section>
@@ -443,8 +499,9 @@ pre.out{
 
 </div><!-- /wrap -->
 
-<div class="fabbar"><div class="in">
-  <button class="btn full" onclick="openForm()">＋ 새 기록 남기기</button>
+<div class="fabbar"><div class="in" style="display:flex;gap:8px">
+  <button class="btn" style="flex:1.35" onclick="openForm()">＋ 새 기록 남기기</button>
+  <button class="btn blue" style="flex:1" onclick="quickReceipt()" title="영수증을 찍으면 알아서 채워져요">📸 영수증</button>
 </div></div>
 
 <!-- ═══ 입력 시트 ═══ -->
@@ -565,38 +622,96 @@ const $  = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const KEY = 'jp-travel-log-v1';
 
+/* 퍼플·실버 톤에 맞춘 종류별 색 */
 const CATS = [
-  {k:'식사',  e:'🍜', c:'#FF7BA9', bg:'#FFE9F1'},
-  {k:'카페',  e:'☕', c:'#C08552', bg:'#F7EDE3'},
-  {k:'교통',  e:'🚆', c:'#4FB8E8', bg:'#E4F5FD'},
-  {k:'숙박',  e:'🏨', c:'#A78BFA', bg:'#F0EBFF'},
-  {k:'쇼핑',  e:'🛍', c:'#F5B924', bg:'#FFF6DE'},
-  {k:'관광',  e:'⛩', c:'#4ECB8F', bg:'#E3F7EE'},
-  {k:'편의점',e:'🏪', c:'#7DAFFC', bg:'#E8F0FF'},
-  {k:'기타',  e:'📌', c:'#B0AAB5', bg:'#F4F1F3'}
+  {k:'식사',  e:'🍜', c:'#A779C8', bg:'#F3EAF8'},
+  {k:'카페',  e:'☕', c:'#A3866E', bg:'#F3ECE6'},
+  {k:'교통',  e:'🚆', c:'#7A9FD4', bg:'#E8EFF9'},
+  {k:'숙박',  e:'🏨', c:'#8B7BD8', bg:'#EDE9FA'},
+  {k:'쇼핑',  e:'🛍', c:'#C9A24E', bg:'#F7F1DF'},
+  {k:'관광',  e:'⛩', c:'#6FAE97', bg:'#E7F2ED'},
+  {k:'편의점',e:'🏪', c:'#9AA6C9', bg:'#EDEFF8'},
+  {k:'기타',  e:'📌', c:'#AEA9BE', bg:'#F1F0F5'}
 ];
 const PAYS = ['현금', '신용카드', '트래블카드', 'IC교통카드', '선결제'];
 
 let D = { title:'', start:'', end:'', rate:920, people:1, gkey:'', entries:[],
-          del:{}, mt:0, sync:{ code:'', on:false, at:0, photos:true } };
+          del:{}, mt:0, rateDay:'', sync:{ code:'', on:false, at:0, photos:true } };
 let todayRate = null;      // 오늘 자동으로 가져온 환율 {v, date}
 let editId = null;
 let form = { lat:null, lng:null, addr:'', cur:'JPY', cat:'식사', pay:'현금', photos:[], receipt:null };
 let map, pickMap, pickMarker, layerGroup;
 
 /* ══════════ 저장 ══════════ */
-function load(){
-  try{ const r = localStorage.getItem(KEY); if(r) D = Object.assign(D, JSON.parse(r)); }
-  catch(e){ console.warn(e); }
+/* 사진이 많아도 꽉 차지 않게 큰 저장소(IndexedDB)를 써요.
+   브라우저가 주는 공간이 5MB → 수백MB 로 늘어나요.
+   글자 기록은 예비로 작은 저장소에도 한 벌 남겨둬요 (사진은 빼고). */
+let idb = null, idbReady = false;
+function openIDB(){
+  return new Promise(res=>{
+    try{
+      const rq = indexedDB.open('travelLog', 1);
+      rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+      rq.onsuccess = () => { idb = rq.result; idbReady = true; res(true); };
+      rq.onerror   = () => res(false);
+      setTimeout(()=>res(idbReady), 3000);          // 느리면 그냥 넘어가요
+    }catch(e){ res(false); }
+  });
+}
+function idbGet(k){
+  return new Promise(res=>{
+    if(!idb) return res(null);
+    try{
+      const rq = idb.transaction('kv','readonly').objectStore('kv').get(k);
+      rq.onsuccess = () => res(rq.result ?? null);
+      rq.onerror   = () => res(null);
+    }catch(e){ res(null); }
+  });
+}
+function idbSet(k, v){
+  return new Promise(res=>{
+    if(!idb) return res(false);
+    try{
+      const tx = idb.transaction('kv','readwrite');
+      tx.objectStore('kv').put(v, k);
+      tx.oncomplete = () => res(true);
+      tx.onerror    = () => res(false);
+      tx.onabort    = () => res(false);
+    }catch(e){ res(false); }
+  });
+}
+/* 사진을 뺀 가벼운 사본 (작은 저장소용 예비본) */
+const lightCopy = () => Object.assign({}, D, {
+  entries: D.entries.map(e => Object.assign({}, e, {photos:[], receipt:null}))
+});
+
+async function load(){
+  await openIDB();
+  let got = null;
+  try{ got = await idbGet('D'); }catch(e){}
+  if(!got){
+    try{ const r = localStorage.getItem(KEY); if(r) got = JSON.parse(r); }
+    catch(e){ console.warn(e); }
+    if(got && idbReady) await idbSet('D', got);          // 예전 기록을 큰 저장소로 옮겨요
+  }
+  if(got) D = Object.assign(D, got);
   D.del  = D.del  || {};
   D.sync = Object.assign({ code:'', on:false, at:0, photos:true }, D.sync||{});
   D.entries.forEach(e=>{ if(!e.mt) e.mt = 1; });
 }
+let saveWarned = false;
 function save(push){
   D.mt = Date.now();
-  try{ localStorage.setItem(KEY, JSON.stringify(D)); }
-  catch(e){
-    alert('저장 공간이 가득 찼어요 😢\n\n[내보내기 → 백업 저장]으로 파일을 받아두신 뒤,\n사진이 많은 오래된 기록을 정리해 주세요.');
+  let ok = false;
+  if(idbReady){ idbSet('D', D); ok = true; }             // 큰 저장소 (기다리지 않아요)
+  try{                                                   // 예비본
+    localStorage.setItem(KEY, JSON.stringify(ok ? lightCopy() : D));
+    ok = true;
+  }catch(e){
+    if(!ok && !saveWarned){
+      saveWarned = true;
+      alert('저장 공간이 가득 찼어요 😢\n\n[내보내기 → 백업 저장]으로 파일을 받아두신 뒤,\n사진이 많은 오래된 기록을 정리해 주세요.');
+    }
   }
   if(push !== false) schedulePush();
 }
@@ -707,7 +822,8 @@ async function syncPush(){
   try{
     await sbCall('log_push', { p_code: D.sync.code, p_data: payload });
     lastPushed = body; D.sync.at = Date.now(); pushTries = 0;
-    try{ localStorage.setItem(KEY, JSON.stringify(D)); }catch(e){}
+    if(idbReady) idbSet('D', D);
+    try{ localStorage.setItem(KEY, JSON.stringify(idbReady ? lightCopy() : D)); }catch(e){}
     syncBadge('ok'); drawSync();
   }catch(e){
     /* 지하철·기내·약한 와이파이 — 포기하지 않고 계속 다시 시도해요 */
@@ -841,8 +957,19 @@ async function fetchRate(loud, target){
     todayRate = { v, date };
     $('#todayRateBox').innerHTML =
       `📈 오늘 기준 <b>100엔 = ${v}원</b> <span style="font-weight:600;opacity:.75">(${date}, ${src})</span>`;
-    /* 아직 기록이 하나도 없으면 기본 환율도 오늘 값으로 맞춰둬요 */
-    if(!D.entries.length){ D.rate = v; $('#sRate').value = v; save(); }
+    /* 여행 중엔 날마다 환율이 달라져요 — 하루 한 번 기본 환율을 오늘 값으로 바꿔둬요.
+       이미 적어둔 기록은 그때 환율 그대로 남아요 (다시 계산되지 않아요) */
+    const today = new Date().toISOString().slice(0,10);
+    if(!D.entries.length || D.rateDay !== today){
+      const before = D.rate;
+      D.rate = v; D.rateDay = today;
+      const el = $('#sRate'); if(el) el.value = v;
+      save();
+      if(D.entries.length && before !== v){
+        toast(`오늘 환율로 바꿨어요 · 100엔 ${v}원 💱`);
+        renderAll();
+      }
+    }
     if(loud){
       if(target === 'form'){ $('#fRate').value = v; conv(); toast(`오늘 환율 ${v}원 넣었어요 💱`); }
       else { $('#sRate').value = v; D.rate = v; save(); renderAll(); toast(`기본 환율을 ${v}원으로 맞췄어요 💱`); }
@@ -1075,7 +1202,7 @@ function todayInTrip(){
   if(D.start && D.end) return (t>=D.start && t<=D.end) ? t : D.start;
   return null;
 }
-function closeForm(){ $('#sheet').classList.remove('on'); }
+function closeForm(){ _quick = false; $('#sheet').classList.remove('on'); }
 function coordInfo(){
   $('#fCoordInfo').innerHTML = form.lat
     ? `<span class="ok">📍 위치 저장됨</span> ${form.addr ? esc(form.addr) : `${form.lat.toFixed(4)}, ${form.lng.toFixed(4)}`}`
@@ -1577,8 +1704,10 @@ async function scanReceipt(){
         </div>
         ${numberPicks(text)}
       </div>`;
+      _quick = false;
       return;
     }
+    if(quickDone(g)) return;
     box.innerHTML = `<div class="revbox">
       <div class="hd">🧾 영수증에서 이렇게 읽었어요</div>
       ${rows.map(([k,v])=>`<div class="r" style="cursor:default">
@@ -1588,6 +1717,7 @@ async function scanReceipt(){
       </div>
     </div>`;
   }catch(e){
+    _quick = false;
     box.innerHTML = `<div class="revbox">
       <div class="hd">🥲 영수증을 못 읽었어요</div>
       <div class="r" style="cursor:default">
@@ -1631,6 +1761,36 @@ function showRawText(){
     <div class="r" style="cursor:default;white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto">${esc(t)}</div>
   </div>`;
 }
+/* 📸 영수증 찍으면 바로 등록 — 찍기 → 알아서 읽기 → 확인 → 저장 */
+let _quick = false;
+function quickReceipt(){
+  _quick = true;
+  openForm();
+  $('#fRcpt').click();
+}
+/* 읽기가 끝나면 알아서 넣고, 저장 버튼만 누르면 되게 */
+function quickDone(g){
+  if(!_quick) return false;
+  _quick = false;
+  applyOcr();
+  const miss = [];
+  if(!g.amount) miss.push('금액');
+  if(!g.place)  miss.push('가게 이름');
+  $('#ocrRes').innerHTML = `<div class="revbox">
+    <div class="hd">🧾 다 읽었어요${miss.length?' (못 읽은 건 손으로 적어주세요)':''}</div>
+    <div class="r" style="cursor:default">
+      <b>${esc(g.place||'가게 이름 없음')}</b>　${g.amount?nf(g.amount)+'엔':'금액 모름'}
+      ${g.date?`<br><span style="color:#9A95A8;font-size:12px">${g.date}${g.time?' '+g.time:''} · ${g.cat||'기타'} · ${g.pay||''}</span>`:''}
+      ${miss.length?`<br><span style="color:#C08A4E;font-size:12px">${miss.join('·')}을 확인해 주세요</span>`:''}
+    </div>
+    <div class="r" style="padding:10px 12px;background:rgba(237,232,250,.7)">
+      <button class="btn sm full" onclick="saveEntry()">✅ 이대로 등록하기</button>
+    </div>
+  </div>`;
+  if(g.amount) toast('다 읽었어요! 확인하고 등록만 누르세요 🧾');
+  return true;
+}
+
 function applyOcr(){
   const g = _ocr; if(!g) return;
   if(g.amount){ $('#fAmt').value = g.amount; form.cur = 'JPY'; }
@@ -2456,10 +2616,13 @@ function storeInfo(){
        ${ok ? (app ? `△ ${browser} 안에 임시로 저장 중` : `✅ ${browser}에 잘 저장되고 있어요`)
             : '⚠️ 저장이 막혀 있어요'}
      </div>
-     기록 <b>${D.entries.length}개</b> · 사진 <b>${pics}장</b> · 약 <b>${mb}MB</b> 사용 중<br><br>
+     기록 <b>${D.entries.length}개</b> · 사진 <b>${pics}장</b> · 약 <b>${mb}MB</b> 사용 중
+     ${idbReady ? '<span style="color:#6D5BC9;font-weight:700">· 큰 저장소 사용 중 (사진 수백 장 OK)</span>' : ''}<br><br>
      <b>기록은 브라우저마다 따로 보관돼요.</b> 크롬에서 적은 기록은 네이버앱에서 안 보이고,
      그 반대도 마찬가지예요. <b>하나만 정해서(크롬 또는 사파리) 쭉 쓰시는 걸</b> 권해드려요.<br><br>
-     브라우저 저장 공간은 보통 5MB 정도예요. 넘칠 것 같으면 백업을 받아두세요.`;
+     ${idbReady
+       ? '사진을 많이 넣어도 괜찮아요. 그래도 여행이 끝나면 백업을 한 번 받아두세요.'
+       : '이 브라우저는 작은 저장소만 써요 (보통 5MB). 사진이 많아지면 백업을 받아두세요.'}`;
 }
 /* 브라우저가 저장한 기록을 함부로 지우지 않도록 부탁해둬요 */
 async function keepStorage(){
@@ -2493,12 +2656,70 @@ $$('.sheet').forEach(s => s.addEventListener('click', ev => {
   if(ev.target === s) s.classList.remove('on');
 }));
 
+/* ══════════ 📲 홈 화면 앱으로 쓰기 (인터넷 없어도 열려요) ══════════ */
+let installEvt = null;
+const standalone = () => window.matchMedia('(display-mode: standalone)').matches
+                      || window.navigator.standalone === true;
+
+if('serviceWorker' in navigator && location.protocol !== 'file:'){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js').catch(e=>console.warn('오프라인 준비 실패', e));
+  });
+}
+window.addEventListener('beforeinstallprompt', ev=>{
+  ev.preventDefault(); installEvt = ev; drawInstall();
+});
+window.addEventListener('appinstalled', ()=>{ installEvt = null; drawInstall(); toast('홈 화면에 담았어요 🫧'); });
+
+async function doInstall(){
+  if(!installEvt) return;
+  installEvt.prompt();
+  try{ await installEvt.userChoice; }catch(e){}
+  installEvt = null; drawInstall();
+}
+function hideInstall(){ localStorage.setItem('hideInstall','1'); drawInstall(); }
+
+function drawInstall(){
+  const b = $('#installBox'); if(!b) return;
+  if(standalone()){
+    b.innerHTML = `<div class="okcard">🫧 <b>앱으로 쓰고 계세요.</b>
+      인터넷이 없어도 열리고, 적은 기록은 연결되면 알아서 올라가요.</div>`;
+    return;
+  }
+  if(localStorage.getItem('hideInstall') === '1'){ b.innerHTML = ''; return; }
+
+  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const how = installEvt
+    ? `<button class="btn sm" onclick="doInstall()">홈 화면에 추가하기</button>`
+    : ios
+      ? `<div class="howto">사파리 아래쪽 <b>공유 버튼 <span style="font-size:15px">􀈂</span></b> 를 누르고<br>
+         <b>「홈 화면에 추가」</b> 를 골라주세요</div>`
+      : `<div class="howto">브라우저 오른쪽 위 <b>점 3개 메뉴 ( ⋮ )</b> 를 누르고<br>
+         <b>「홈 화면에 추가」</b> 또는 <b>「앱 설치」</b> 를 골라주세요</div>`;
+
+  b.innerHTML = `<div class="instcard">
+    <div class="ic">🫧</div>
+    <div style="flex:1">
+      <div style="font-weight:800;margin-bottom:4px">홈 화면에 담아두세요</div>
+      <p class="muted" style="margin:0 0 9px">
+        그래야 <b>지하철·비행기 안처럼 인터넷이 없는 곳에서도</b> 열려요.
+        도쿄 지하 구간에서 기록을 놓치지 않으려면 꼭 해두세요.
+      </p>
+      ${how}
+      <button class="btn gray sm" style="margin-top:6px" onclick="hideInstall()">나중에</button>
+    </div>
+  </div>`;
+}
+
 /* ══════════ 시작 ══════════ */
-load(); buildChips(); syncSettings(); renderAll(); drawWarn(); storeInfo(); drawSync();
-fetchRate(false); keepStorage();
+(async ()=>{
+  await load();
+  buildChips(); syncSettings(); renderAll(); drawWarn(); storeInfo(); drawSync(); drawInstall();
+  fetchRate(false); keepStorage();
+  if(D.sync.on && D.sync.code){ syncBadge('busy'); syncPull(true); }
+})();
 
 /* 앱을 열 때, 그리고 다시 화면으로 돌아올 때 인터넷에서 최신 기록을 받아와요 */
-if(D.sync.on && D.sync.code){ syncBadge('busy'); syncPull(true); }
 document.addEventListener('visibilitychange', ()=>{
   if(document.visibilityState === 'visible' && D.sync.on && D.sync.code) syncPull(true);
 });
