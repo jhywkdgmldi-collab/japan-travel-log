@@ -338,9 +338,15 @@ pre.out{
 <!-- ═══ 내보내기 ═══ -->
 <section class="page" id="p-share">
   <div class="card">
-    <h3>✨ 무엇으로 뽑을까요?</h3>
+    <h3>📅 어느 날을 뽑을까요?</h3>
+    <p class="muted" style="margin:0 0 9px">
+      하루만 고르면 <b>그날 후기</b>만 나와요. 매일 저녁 하루치 포스팅할 때 쓰세요.
+    </p>
+    <div class="chips" id="expDay"></div>
+    <h3 style="margin-top:18px">✨ 무엇으로 뽑을까요?</h3>
     <div class="chips" id="expType">
       <div class="chip on" data-x="naver">📗 블로그 본문</div>
+      <div class="chip" data-x="day">💴 하루 지출일지</div>
       <div class="chip" data-x="seo">📌 제목 · 키워드</div>
       <div class="chip" data-x="insta">인스타 캡션</div>
       <div class="chip" data-x="clip">🎬 클립 자막</div>
@@ -881,7 +887,7 @@ $$('nav.tabs .t').forEach(t => t.onclick = () => {
   window.scrollTo({top:0, behavior:'smooth'});
   if(t.dataset.p === 'map')   setTimeout(drawMap, 60);
   if(t.dataset.p === 'money') drawMoney();
-  if(t.dataset.p === 'share') drawExport();
+  if(t.dataset.p === 'share'){ drawExpDays(); drawExport(); }
   if(t.dataset.p === 'set')   storeInfo();
 });
 
@@ -1193,8 +1199,10 @@ const JP_ALIAS = {
   '아키하바라':'秋葉原','이케부쿠로':'池袋','선샤인시티':'サンシャインシティ',
   '선샤인수족관':'サンシャイン水族館','스미다수족관':'すみだ水族館',
   '롯폰기':'六本木','도쿄미드타운':'東京ミッドタウン','모리미술관':'森美術館',
-  '오다이바':'お台場','팀랩':'チームラボ','팀랩플래닛':'チームラボプラネッツ',
-  '팀랩보더리스':'チームラボボーダレス','츠키지':'築地場外市場','쓰키지':'築地場外市場',
+  '오다이바':'お台場','팀랩':'チームラボ',
+  '팀랩보더리스':'チームラボボーダレス','팀랩플래닛':'teamLab Planets',
+  '츠키지':'築地場外市場','쓰키지':'築地場外市場','츠키지시장':'築地場外市場','쓰키지시장':'築地場外市場',
+  '토요스시장':'豊洲市場',
   '토요스':'豊洲市場','시모키타자와':'下北沢','나카메구로':'中目黒','메구로강':'目黒川',
   '에비스':'恵比寿','다이칸야마':'代官山','지유가오카':'自由が丘','카구라자카':'神楽坂',
   '고엔지':'高円寺','기치조지':'吉祥寺','이노카시라공원':'井の頭公園','지브리미술관':'三鷹の森ジブリ美術館',
@@ -1212,10 +1220,16 @@ const JP_ALIAS = {
 function jaName(q){
   const s = String(q||'').trim();
   if(!s || /[ぁ-んァ-ヶ一-龥]/.test(s)) return '';      // 이미 일본어면 그냥 둬요
+  const keys = Object.keys(JP_ALIAS).sort((a,b)=>b.length-a.length);
+  /* 띄어쓰기는 무시해요 — "팀랩 플래닛" 도 "팀랩플래닛" 으로 알아들어요 */
+  const tight = s.replace(/\s+/g,'');
+  for(const k of keys) if(k.replace(/\s+/g,'') === tight) return JP_ALIAS[k];
   let out = s, hit = false;
-  Object.keys(JP_ALIAS).sort((a,b)=>b.length-a.length).forEach(k=>{
-    if(out.includes(k)){ out = out.split(k).join(' ' + JP_ALIAS[k] + ' '); hit = true; }
-  });
+  for(const k of keys){
+    const re = new RegExp(k.replace(/\s+/g,'').split('').join('\\s*'), 'g');
+    const nx = out.replace(re, ' ' + JP_ALIAS[k] + ' ');
+    if(nx !== out){ out = nx; hit = true; }
+  }
   return hit ? out.replace(/\s+/g,' ').trim() : '';
 }
 
@@ -2064,6 +2078,80 @@ function drawMoney(){
 
 /* ══════════ 내보내기 ══════════ */
 let expType = 'naver';
+let expDay  = '';                 /* '' = 여행 전체, '2026-06-26' = 그 하루만 */
+
+/* 고른 날짜만 남겨요 (하루치 포스팅용) */
+const expList = () => expDay ? sorted().filter(e=>e.date===expDay) : sorted();
+const expAll  = () => expDay ? D.entries.filter(e=>e.date===expDay) : D.entries;
+const expDays = () => [...new Set(D.entries.map(e=>e.date).filter(Boolean))].sort();
+
+function drawExpDays(){
+  const b = $('#expDay'); if(!b) return;
+  const ds = expDays();
+  if(expDay && !ds.includes(expDay)) expDay = '';
+  if(!ds.length){
+    b.innerHTML = '<span class="muted">기록을 남기면 날짜가 여기 나와요</span>';
+    return;
+  }
+  b.innerHTML = `<div class="chip blue ${expDay?'':'on'}" onclick="pickDay('')">여행 전체</div>`
+    + ds.map(d=>`<div class="chip blue ${expDay===d?'on':''}" onclick="pickDay('${d}')">`
+        + `${dayNo(d)?'Day '+dayNo(d)+' · ':''}${d.slice(5).replace('-','/')}</div>`).join('');
+}
+function pickDay(d){ expDay = d; drawExpDays(); drawExport(); }
+
+/* ── 하루 지출일지 (블로그에 그대로 붙일 수 있게 기호 없이) ── */
+function dayLedger(){
+  const ds = expDay ? [expDay] : expDays();
+  const ppl = Math.max(1, Number(D.people)||1);
+  const L = '─'.repeat(26);
+  let out = `💴 ${D.title||'일본 여행'} — 하루 지출일지\n\n`;
+  if(!ds.length) return out + '아직 기록이 없어요. 먼저 기록을 남겨주세요 🙂\n';
+
+  let grand = 0, grandJpy = 0;
+  ds.forEach(d=>{
+    const list = sorted().filter(e=>e.date===d);
+    const pay  = list.filter(e=>Number(e.amt)>0);
+    const sum  = pay.reduce((s,e)=>s+krwOf(e),0);
+    const jpy  = pay.reduce((s,e)=>s+jpyOf(e),0);
+    grand += sum; grandJpy += jpy;
+
+    out += `${dayNo(d)?`Day ${dayNo(d)}  ·  `:''}${fullDate(d)}\n${L}\n\n`;
+    if(!pay.length) out += `이날은 쓴 돈 기록이 없어요\n\n`;
+    pay.forEach(e=>{
+      out += `${(e.time||'  :  ')}  ${cat(e.cat).e} ${e.cat}  ${e.place||'이름 없는 곳'}\n`;
+      out += `        ${e.cur==='JPY'
+        ? `¥${nf(e.amt)}  (약 ${nf(krwOf(e))}원 · 100엔 ${rateOf(e)}원)`
+        : `${nf(e.amt)}원`}  ·  ${e.pay}  ·  영수증 ${e.receipt?'있음':'없음'}\n`;
+      if(e.tag) out += `        ✨ ${e.tag}\n`;
+      out += `\n`;
+    });
+
+    if(pay.length){
+      const by = {};
+      pay.forEach(e=>{ by[e.cat] = (by[e.cat]||0) + krwOf(e); });
+      out += `종류별\n`;
+      Object.keys(by).sort((a,b)=>by[b]-by[a])
+        .forEach(k => out += `  ${cat(k).e} ${k}   ${nf(by[k])}원\n`);
+      const noR = pay.filter(e=>!e.receipt).length;
+      out += `\n이날 합계   ${nf(sum)}원${jpy?`   (엔화 ¥${nf(jpy)} 포함)`:''}\n`;
+      if(ppl>1) out += `1인당       ${nf(sum/ppl)}원  (${ppl}명)\n`;
+      out += `영수증      ${pay.length}건 중 ${pay.length-noR}건 있음\n`;
+    }
+    out += `\n${L}\n\n`;
+  });
+
+  if(ds.length > 1){
+    out += `💰 여행 전체 합계\n\n`;
+    const by = {};
+    D.entries.filter(e=>Number(e.amt)>0).forEach(e=>{ by[e.cat]=(by[e.cat]||0)+krwOf(e); });
+    Object.keys(by).sort((a,b)=>by[b]-by[a])
+      .forEach(k => out += `${cat(k).e} ${k}   ${nf(by[k])}원\n`);
+    out += `\n합계        ${nf(grand)}원${grandJpy?`   (엔화 ¥${nf(grandJpy)} 포함)`:''}\n`;
+    out += `하루 평균   ${nf(grand/ds.length)}원  (${ds.length}일)\n`;
+    if(ppl>1) out += `1인당       ${nf(grand/ppl)}원  (${ppl}명)\n`;
+  }
+  return out;
+}
 
 /* ── 네이버 블로그용: # * > | 같은 기호 없이 본문만 ── */
 function fullDate(ds){
@@ -2079,13 +2167,14 @@ function ampm(t){
 }
 function naver(){
   const g = {};
-  sorted().forEach(e=>(g[e.date] ||= []).push(e));
-  const tot = D.entries.reduce((s,e)=>s+krwOf(e),0);
+  expList().forEach(e=>(g[e.date] ||= []).push(e));
+  const tot = expAll().reduce((s,e)=>s+krwOf(e),0);
   const ppl = Math.max(1, Number(D.people)||1);
   const L = '─'.repeat(24);
 
-  let out = `${D.title||'일본 여행'}\n`;
-  if(D.start) out += `${fullDate(D.start)} ~ ${fullDate(D.end)}  ·  ${ppl}명\n`;
+  let out = `${D.title||'일본 여행'}${expDay && dayNo(expDay) ? `  Day ${dayNo(expDay)}` : ''}\n`;
+  if(expDay)       out += `${fullDate(expDay)}  ·  ${ppl}명\n`;
+  else if(D.start) out += `${fullDate(D.start)} ~ ${fullDate(D.end)}  ·  ${ppl}명\n`;
   out += `\n${L}\n\n`;
 
   Object.keys(g).sort().forEach(d=>{
@@ -2110,9 +2199,9 @@ function naver(){
     out += `이날 쓴 돈  ${nf(sum)}원\n\n${L}\n\n`;
   });
 
-  out += `💰 전체 정산\n\n`;
+  out += expDay ? `💰 이날 지출 정리\n\n` : `💰 전체 정산\n\n`;
   const by = {};
-  D.entries.filter(e=>e.amt>0).forEach(e=>{ by[e.cat]=(by[e.cat]||0)+krwOf(e); });
+  expAll().filter(e=>e.amt>0).forEach(e=>{ by[e.cat]=(by[e.cat]||0)+krwOf(e); });
   Object.keys(by).sort((a,b)=>by[b]-by[a])
     .forEach(k => out += `${cat(k).e} ${k}   ${nf(by[k])}원\n`);
   out += `\n합계   ${nf(tot)}원\n1인당   ${nf(tot/ppl)}원  (${ppl}명 기준)\n`;
@@ -2121,7 +2210,7 @@ function naver(){
 
 /* ── 제목·키워드 도우미 ── */
 function seo(){
-  const tot = D.entries.reduce((s,e)=>s+krwOf(e),0);
+  const tot = expAll().reduce((s,e)=>s+krwOf(e),0);
   const ppl = Math.max(1, Number(D.people)||1);
   const region = (D.title||'')
     .replace(/\d+\s*박\s*\d+\s*일|\d+일차|자유여행|여행기|여행|일정|기록/g,'')
@@ -2131,8 +2220,8 @@ function seo(){
     const n = Math.round((new Date(D.end+'T00:00:00')-new Date(D.start+'T00:00:00'))/86400000)+1;
     if(n>0) period = n>1 ? `${n-1}박${n}일` : '당일치기';
   }
-  const uniq   = [...new Set(sorted().filter(e=>e.place).map(e=>e.place))];
-  const starred= [...new Set(sorted().filter(e=>e.tag && e.place).map(e=>e.place))];
+  const uniq   = [...new Set(expList().filter(e=>e.place).map(e=>e.place))];
+  const starred= [...new Set(expList().filter(e=>e.tag && e.place).map(e=>e.place))];
   const pick   = starred.length ? starred : uniq;
   const L = '─'.repeat(24);
 
@@ -2175,12 +2264,12 @@ $$('#expType .chip').forEach(c=>c.onclick=()=>{
   c.classList.add('on'); expType = c.dataset.x; drawExport();
 });
 function mdBlog(){
-  const tot = D.entries.reduce((s,e)=>s+krwOf(e),0);
+  const tot = expAll().reduce((s,e)=>s+krwOf(e),0);
   const ppl = Math.max(1,Number(D.people)||1);
   let out = `# ${D.title||'일본 여행 기록'}\n\n`;
   if(D.start) out += `**${D.start} ~ ${D.end}** · ${ppl}명 · 총 지출 **${nf(tot)}원**\n\n---\n\n`;
   const g = {};
-  sorted().forEach(e=>(g[e.date] ||= []).push(e));
+  expList().forEach(e=>(g[e.date] ||= []).push(e));
   Object.keys(g).sort().forEach(date=>{
     const list = g[date], sum = list.reduce((s,e)=>s+krwOf(e),0);
     out += `## ${dayNo(date)?`Day ${dayNo(date)} — `:''}${dayLabel(date)}\n`;
@@ -2204,28 +2293,28 @@ function mdBlog(){
   });
   out += `---\n\n## 💰 이번 여행 정산\n\n| 항목 | 금액 |\n|---|---:|\n`;
   const by = {};
-  D.entries.filter(e=>e.amt>0).forEach(e=>{ by[e.cat]=(by[e.cat]||0)+krwOf(e); });
+  expAll().filter(e=>e.amt>0).forEach(e=>{ by[e.cat]=(by[e.cat]||0)+krwOf(e); });
   Object.keys(by).sort((a,b)=>by[b]-by[a]).forEach(k=>out += `| ${cat(k).e} ${k} | ${nf(by[k])}원 |\n`);
   out += `| **합계** | **${nf(tot)}원** |\n| 1인당 (${ppl}명) | ${nf(tot/ppl)}원 |\n`;
   return out;
 }
 function insta(){
-  const tot = D.entries.reduce((s,e)=>s+krwOf(e),0);
-  const uniq = [...new Set(sorted().filter(e=>e.place).map(e=>e.place))];
+  const tot = expAll().reduce((s,e)=>s+krwOf(e),0);
+  const uniq = [...new Set(expList().filter(e=>e.place).map(e=>e.place))];
   let out = `${D.title||'일본 여행'} ✈️\n`;
   if(D.start) out += `${D.start.slice(5).replace('-','.')} ~ ${D.end.slice(5).replace('-','.')}\n`;
   out += `\n`;
   const g = {};
-  sorted().forEach(e=>(g[e.date] ||= []).push(e));
+  expList().forEach(e=>(g[e.date] ||= []).push(e));
   Object.keys(g).sort().forEach(d=>{
     out += `📍 Day ${dayNo(d)||''} ${g[d].filter(e=>e.place).map(e=>e.place).join(' → ')}\n`;
   });
-  const tags = sorted().filter(e=>e.tag);
+  const tags = expList().filter(e=>e.tag);
   if(tags.length){
     out += `\n`;
     tags.slice(0,5).forEach(e=>out += `✨ ${e.place ? e.place+' — ' : ''}${e.tag}\n`);
   }
-  const notes = sorted().filter(e=>e.note).slice(0,2);
+  const notes = expList().filter(e=>e.note).slice(0,2);
   if(notes.length){ out += `\n`; notes.forEach(e=>out += `💭 ${e.note}\n`); }
   out += `\n💸 총 ${nf(tot)}원 썼어요\n\n`;
   out += `#일본여행 #여행기록 #${(D.title||'일본여행').replace(/\s/g,'')} `;
@@ -2233,12 +2322,12 @@ function insta(){
   return out;
 }
 function clip(){
-  const tot = D.entries.reduce((s,e)=>s+krwOf(e),0);
+  const tot = expAll().reduce((s,e)=>s+krwOf(e),0);
   const ppl = Math.max(1,Number(D.people)||1);
   const line = '━'.repeat(22);
   let out = `🎬 ${D.title||'일본 여행'} — 클립 자막\n${line}\n\n`;
   const g = {};
-  sorted().forEach(e=>(g[e.date] ||= []).push(e));
+  expList().forEach(e=>(g[e.date] ||= []).push(e));
   let cut = 0;
   Object.keys(g).sort().forEach(d=>{
     out += `■ ${dayNo(d)?`Day ${dayNo(d)} · `:''}${dayLabel(d)}\n\n`;
@@ -2258,7 +2347,7 @@ function clip(){
 function plain(){
   let out = `[${D.title||'일본 여행'}] ${D.start||''} ~ ${D.end||''}\n${'='.repeat(34)}\n\n`;
   const g = {};
-  sorted().forEach(e=>(g[e.date] ||= []).push(e));
+  expList().forEach(e=>(g[e.date] ||= []).push(e));
   Object.keys(g).sort().forEach(d=>{
     out += `■ ${dayNo(d)?`Day ${dayNo(d)} `:''}${dayLabel(d)}  (${nf(g[d].reduce((s,e)=>s+krwOf(e),0))}원)\n`;
     g[d].forEach(e=>{
@@ -2271,12 +2360,12 @@ function plain(){
     });
     out += `\n`;
   });
-  out += `${'='.repeat(34)}\n총 지출 ${nf(D.entries.reduce((s,e)=>s+krwOf(e),0))}원\n`;
+  out += `${'='.repeat(34)}\n총 지출 ${nf(expAll().reduce((s,e)=>s+krwOf(e),0))}원\n`;
   return out;
 }
 function csv(){
   const head = ['날짜','시간','장소','이곳의한줄','종류','통화','금액','적용환율(100엔)','원화환산','결제수단','영수증','한줄기록','참고·팁','위도','경도','구글지도'];
-  const rows = sorted().map(e=>[
+  const rows = expList().map(e=>[
     e.date, e.time, e.place, e.tag||'', e.cat, e.cur, e.amt||0,
     e.cur==='JPY' ? rateOf(e) : '', Math.round(krwOf(e)), e.pay,
     e.receipt?'있음':'없음', (e.note||'').replace(/\n/g,' '),
@@ -2289,6 +2378,7 @@ function csv(){
 function drawExport(){
   $('#expOut').textContent =
     expType==='naver' ? naver()  :
+    expType==='day'   ? dayLedger() :
     expType==='seo'   ? seo()    :
     expType==='blog'  ? mdBlog() :
     expType==='insta' ? insta()  :
@@ -2301,9 +2391,10 @@ function copyOut(){
     .catch(()=>toast('아래 글을 직접 드래그해서 복사해 주세요'));
 }
 function saveOut(){
-  const LBL = {naver:'블로그본문', seo:'제목키워드', insta:'인스타캡션',
+  const LBL = {naver:'블로그본문', day:'하루지출일지', seo:'제목키워드', insta:'인스타캡션',
                clip:'클립자막', plain:'일정표', blog:'마크다운', csv:'엑셀'};
-  const name = (D.title||'일본여행').replace(/[\\/:*?"<>|]/g,'') + '_' + (LBL[expType]||expType);
+  const dayTag = expDay ? '_' + (dayNo(expDay) ? 'Day'+dayNo(expDay) : expDay) : '';
+  const name = (D.title||'일본여행').replace(/[\\/:*?"<>|]/g,'') + dayTag + '_' + (LBL[expType]||expType);
   const ext  = expType==='csv' ? 'csv' : expType==='blog' ? 'md' : 'txt';
   const body = expType==='csv' ? '﻿'+$('#expOut').textContent : $('#expOut').textContent;
   dl(`${name}.${ext}`, body, 'text/plain;charset=utf-8');
