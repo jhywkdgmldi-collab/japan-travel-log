@@ -253,6 +253,19 @@ textarea{resize:vertical;min-height:70px;line-height:1.65}
   border:2.5px solid #B6A9EE;box-shadow:0 3px 7px rgba(107,92,190,.28);font-size:13px;
 }
 .cnt{margin-left:auto;font-size:12px;font-weight:800;color:#8B7BD8}
+.nearbox{
+  margin-top:10px;padding:10px 11px;border-radius:15px;background:var(--p-lilac);
+  border:1.5px solid rgba(139,123,216,.3);
+}
+.nearbox .h{font-size:12px;font-weight:800;color:var(--deep);margin-bottom:7px}
+.nearbox .nb{
+  display:flex;width:100%;align-items:center;gap:8px;margin-top:5px;padding:8px 11px;
+  border:1px solid rgba(255,255,255,.95);border-radius:12px;background:rgba(255,255,255,.85);
+  font-size:13px;font-weight:700;color:var(--ink);text-align:left;cursor:pointer;font-family:inherit;
+}
+.nearbox .nb span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nearbox .nb b{font-size:11.5px;color:var(--deep);flex:none}
+.nearbox .nb:active{background:#fff}
 .wishlist{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto}
 .wrow{
   display:flex;align-items:center;gap:6px;padding:8px 10px;border-radius:14px;
@@ -371,15 +384,24 @@ pre.out{
       </div>
       <button class="btn sec sm" style="flex:1" onclick="fitMap()">전체 보기</button>
     </div>
+    <div class="chips" id="mapShow" style="margin-top:11px">
+      <div class="chip on" data-s="all">🗺 다 보기</div>
+      <div class="chip" data-s="log">✍️ 내 기록만</div>
+      <div class="chip" data-s="wish">♡ 가볼 곳만</div>
+    </div>
+    <div id="mapLegend" class="muted" style="margin-top:8px;font-size:12px"></div>
   </div>
   <div id="map"></div>
   <div class="card" style="margin-top:12px">
     <h3>📍 가볼 곳 <span class="cnt" id="wishCount"></span></h3>
     <p class="muted" style="margin:0 0 11px">
       구글맵에 <b>저장해둔 목록</b>을 그대로 가져올 수 있어요.
-      지도에 <b>빈 핀</b>으로 떠요. 실제로 다녀오시면 <b>「기록」</b>을 누르면 돼요.
+      지도에 <b>종류별 색깔 빈 핀</b>으로 떠요 🍜 ⛩ ☕<br>
+      기록을 남길 때 <b>근처 700m 안의 곳</b>을 알아서 띄워드려요 — 누르면 바로 채워져요.
     </p>
     <input type="file" id="wishFile" accept=".zip,.kmz,.kml,.csv,.json,.geojson,.txt" multiple hidden>
+    <button class="btn sm full" style="margin-bottom:8px" onclick="loadMyList()">
+      📥 내 구글맵 저장목록 담기 (50곳)</button>
     <div class="row">
       <button class="btn blue sm" onclick="$('#wishFile').click()">📂 파일로 가져오기</button>
       <button class="btn sec sm" onclick="pasteWish()">🔗 링크 붙여넣기</button>
@@ -564,6 +586,7 @@ pre.out{
         <button class="btn sec sm nw" onclick="pickOnMap()">🗺 지도에서</button>
       </div>
       <div id="fCoordInfo" class="muted" style="margin-top:9px">위치 없음 (없어도 저장돼요)</div>
+      <div id="nearWish"></div>
     </div>
 
     <div class="card">
@@ -1209,6 +1232,7 @@ function buildChips(){
   $$('#fCat .chip').forEach(c=>c.onclick=()=>{ form.cat=c.dataset.v; markChips(); });
   $$('#fPay .chip').forEach(c=>c.onclick=()=>{ form.pay=c.dataset.v; markChips(); });
   $$('#fCur .chip').forEach(c=>c.onclick=()=>{ form.cur=c.dataset.c; markChips(); conv(); dateRate(); });
+  $$('#mapShow .chip').forEach(c=>c.onclick=()=>setMapShow(c.dataset.s));
 }
 function markChips(){
   $$('#fCat .chip').forEach(c=>{
@@ -1315,6 +1339,40 @@ function coordInfo(){
   $('#fCoordInfo').innerHTML = form.lat
     ? `<span class="ok">📍 위치 저장됨</span> ${form.addr ? esc(form.addr) : `${form.lat.toFixed(4)}, ${form.lng.toFixed(4)}`}`
     : '위치 없음 (없어도 저장돼요)';
+  nearWish();
+}
+
+/* ── 지금 이 위치 근처에 저장해두신 곳 (가까운 3곳) ── */
+function metersBetween(a, b, c, d){
+  const R = 6371000, p = Math.PI / 180;
+  const x = (c - a) * p, y = (d - b) * p * Math.cos((a + c) / 2 * p);
+  return Math.round(R * Math.sqrt(x * x + y * y));
+}
+function nearWish(){
+  const el = $('#nearWish'); if(!el) return;
+  el.innerHTML = '';
+  if(!form.lat) return;
+  const near = wishList().filter(w => w.lat && !w.done)
+    .map(w => Object.assign({}, w, {m: metersBetween(form.lat, form.lng, +w.lat, +w.lng)}))
+    .filter(w => w.m <= 700)
+    .sort((a, b) => a.m - b.m).slice(0, 3);
+  if(!near.length) return;
+  el.innerHTML = `<div class="nearbox">
+    <div class="h">♡ 여기 근처에 저장해두신 곳이에요 — 누르면 채워져요</div>
+    ${near.map(w => `<button type="button" class="nb" onclick="pickNear('${w.id}')">
+        <span>${cat(w.cat || '기타').e} ${esc(w.name)}</span>
+        <b>${w.m < 1000 ? w.m + 'm' : (w.m / 1000).toFixed(1) + 'km'}</b>
+      </button>`).join('')}
+  </div>`;
+}
+function pickNear(id){
+  const w = wishList().find(x => x.id === id); if(!w) return;
+  $('#fPlace').value = w.name;
+  if(w.cat){ form.cat = w.cat; markChips(); }
+  form.lat = +w.lat; form.lng = +w.lng; form.addr = '';
+  w.done = true; save(false);
+  coordInfo(); drawWish();
+  toast(`${w.name} 로 채웠어요 ✍️`);
 }
 
 function saveEntry(){
@@ -2206,6 +2264,21 @@ function confirmPick(){
 }
 
 /* ══════════ 지도 ══════════ */
+/* 지도에 뭔 띄울지 — 다 보기 / 내 기록만 / 가볼 곳만 */
+let mapShow = 'all';
+function setMapShow(s){
+  mapShow = s;
+  $$('#mapShow .chip').forEach(c=>c.classList.toggle('on', c.dataset.s === s));
+  drawMap();
+}
+function drawLegend(nLog){
+  const el = $('#mapLegend'); if(!el) return;
+  const nW = (D.wish||[]).filter(w=>w.lat && !w.done).length;
+  el.innerHTML =
+    `<b style="color:var(--deep)">${nLog}곳</b> 다녀온 기록 · <b style="color:var(--deep)">${nW}곳</b> 가볼 곳` +
+    (nLog && nW ? `<br><span style="opacity:.85">숫자 핀은 다녀온 순서, 동그란 핀은 아직 안 가본 곳이에요</span>` : '');
+}
+
 function drawMap(){
   if(!map){
     map = L.map('map').setView(homeView(), 12);
@@ -2222,7 +2295,7 @@ function drawMap(){
   if(cur) $('#mapDay').value = cur;
 
   layerGroup.clearLayers();
-  const pts = sorted().filter(e=>e.lat && (!cur || e.date===cur));
+  const pts = mapShow === 'wish' ? [] : sorted().filter(e=>e.lat && (!cur || e.date===cur));
   pts.forEach((e,i)=>{
     const icon = L.divIcon({html:`<div class="pin"><span>${i+1}</span></div>`, className:'', iconSize:[28,28]});
     L.marker([e.lat,e.lng],{icon}).addTo(layerGroup).bindPopup(
@@ -2238,18 +2311,23 @@ function drawMap(){
     L.polyline(pts.map(e=>[e.lat,e.lng]),
       {color:'#8B7BD8', weight:3, opacity:.65, dashArray:'7,7'}).addTo(layerGroup);
 
-  /* 아직 안 간 곳 — 빈 핀 */
-  (D.wish||[]).filter(w=>w.lat && !w.done).forEach(w=>{
-    const icon = L.divIcon({html:`<div class="pin wish"><span>♡</span></div>`, className:'', iconSize:[26,26]});
+  /* 아직 안 간 곳 — 종류별 색깔의 빈 핀 */
+  if(mapShow !== 'log') (D.wish||[]).filter(w=>w.lat && !w.done).forEach(w=>{
+    const C = cat(w.cat || '기타');
+    const icon = L.divIcon({
+      html:`<div class="pin wish" style="color:${C.c};border-color:${C.c}"><span>${C.e}</span></div>`,
+      className:'', iconSize:[26,26]});
     L.marker([w.lat,w.lng],{icon}).addTo(layerGroup).bindPopup(
       `<b>${esc(w.name)}</b><br>
-       <span style="color:#9A95A8">가볼 곳</span>
+       <span style="color:${C.c};font-weight:700">♡ 가볼 곳</span>
+       ${w.kind?`<span style="color:#9A95A8"> · ${esc(w.kind)}</span>`:''}
        ${w.note?`<br>${esc(w.note)}`:''}<br>
        <a href="javascript:wishRecord('${w.id}')">✍️ 여기 기록 남기기</a><br>
        <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${w.lat},${w.lng}">구글지도에서 열기 →</a>`
     );
   });
 
+  drawLegend(pts.length);
   fitMap();
   setTimeout(()=>{ map.invalidateSize(); fitMap(); }, 250);
 }
@@ -2258,7 +2336,9 @@ function fitMap(){
   if(!map) return;
   map.invalidateSize();
   const cur = $('#mapDay').value;
-  const pts = sorted().filter(e=>e.lat && (!cur || e.date===cur)).map(e=>[e.lat,e.lng]);
+  const ep = mapShow === 'wish' ? [] : sorted().filter(e=>e.lat && (!cur || e.date===cur)).map(e=>[e.lat,e.lng]);
+  const wp = mapShow === 'log'  ? [] : (D.wish||[]).filter(w=>w.lat && !w.done).map(w=>[w.lat,w.lng]);
+  const pts = ep.length ? ep : wp;      /* 다녀온 기록이 있으면 그걸 기준으로 맞추어요 */
   if(pts.length) map.fitBounds(pts, {padding:[40,40], maxZoom:15});
 }
 function openGoogleRoute(){
@@ -2959,13 +3039,81 @@ async function readPlaceFile(file){
   return await readPlaceText(file.name, await file.text());
 }
 
+/* ── 구글맵 공유 목록에서 그대로 옮겨온 내 저장목록 ── */
+const MYLIST = {
+  title: '도쿄 저장목록',
+  items: [
+  {n:"niko and ... TOKYO",a:35.6665838,g:139.7044202,k:"의류점",c:"쇼핑"},
+  {n:"모리 정원",a:35.6603225,g:139.7304934,k:"정원",c:"관광"},
+  {n:"WAGYU SUKIYAKI 極〜GOKU〜 Shinjuku Kabukicho",a:35.6939297,g:139.7011535,k:"스키야키",c:"식사"},
+  {n:"칸아가리",a:35.6961212,g:139.6978582,k:"이자카야",c:"식사"},
+  {n:"Araliya Lanka",a:35.6755633,g:139.7681969,k:"스리랑카 음식",c:"식사"},
+  {n:"코가네유",a:35.7022277,g:139.8153012,k:"센토(목욕탕)",c:"관광"},
+  {n:"카나다야",a:35.6707242,g:139.7638483,k:"일본식 제과점",c:"카페"},
+  {n:"Tokyo Night & Light",a:35.6896633,g:139.6928239,k:"관광 명소",c:"관광"},
+  {n:"Tokyo Sushi Bowl GINZA",a:35.6694597,g:139.7649589,k:"스시",c:"식사"},
+  {n:"모리 미술관",a:35.6604621,g:139.7292785,k:"현대미술관",c:"관광"},
+  {n:"아자부주반",a:35.6546541,g:139.7351855,k:"동네",c:"관광"},
+  {n:"롯폰기",a:35.6618586,g:139.7345469,k:"동네",c:"관광"},
+  {n:"Patagonia Surf Tokyo / Outlet",a:35.670051,g:139.7085735,k:"아웃도어 용품",c:"쇼핑"},
+  {n:"도쿄 소메이온천 사쿠라",a:35.7378587,g:139.7391978,k:"당일치기 온천",c:"관광"},
+  {n:"류우센노유",a:35.8013494,g:140.2988776,k:"일본식 온천",c:"관광"},
+  {n:"프라이야",a:35.7108133,g:139.7037919,k:"돈까스",c:"식사"},
+  {n:"FAMIMA FLAGSHIP STORE",a:35.6624668,g:139.7443181,k:"편의점",c:"편의점"},
+  {n:"블루보틀커피 롯폰기",a:35.6648423,g:139.7291565,k:"커피",c:"카페"},
+  {n:"라젠트 호텔 신주쿠 가부키초",a:35.6974823,g:139.7020068,k:"호텔",c:"숙박"},
+  {n:"Shinjuku Station",a:35.6905539,g:139.6995499,k:"역",c:"교통"},
+  {n:"치이카와 파크",a:35.7298854,g:139.7173041,k:"테마파크",c:"관광"},
+  {n:"이타마에 스시 하나레 아카사카 점",a:35.6745696,g:139.737354,k:"스시",c:"식사"},
+  {n:"Ginza Happo - Shinjuku",a:35.6929492,g:139.7051482,k:"뷔페",c:"식사"},
+  {n:"라멘야 시마",a:35.6883441,g:139.6808875,k:"라멘",c:"식사"},
+  {n:"츠지한 도쿄 미드타운점",a:35.6656151,g:139.7307312,k:"해산물 돈부리",c:"식사"},
+  {n:"UNBY GENERAL GOODS STORE TOKYO",a:35.6698658,g:139.7083893,k:"가방·잡화",c:"쇼핑"},
+  {n:"스시 타츠야 요시카와 나카 메구로",a:35.6451454,g:139.6984964,k:"스시",c:"식사"},
+  {n:"라멘 타츠노야 신주쿠 오타키바시도리점",a:35.6960493,g:139.6984048,k:"라멘",c:"식사"},
+  {n:"이마카츠 롯폰기 본점",a:35.6644501,g:139.7315786,k:"돈까스",c:"식사"},
+  {n:"오니기리 본고",a:35.7327209,g:139.7296837,k:"주먹밥",c:"식사"},
+  {n:"에비마루 라멘",a:35.6986392,g:139.7564415,k:"라멘",c:"식사"},
+  {n:"부치우마야",a:35.6966359,g:139.6966054,k:"오코노미야끼",c:"식사"},
+  {n:"이루카 도쿄 롯폰기",a:35.6648012,g:139.7316413,k:"라멘",c:"식사"},
+  {n:"니혼바시 나가토(양갱)",a:35.6810642,g:139.7716235,k:"일본식 제과점",c:"카페"},
+  {n:"Sushirakuza Yanoki",a:35.6572448,g:139.733062,k:"스시",c:"식사"},
+  {n:"키츠네야",a:35.6657707,g:139.7699483,k:"돈부리",c:"식사"},
+  {n:"사야노유도코로 온천",a:35.7707719,g:139.692638,k:"당일치기 온천",c:"관광"},
+  {n:"이시야 니혼바시",a:35.6875657,g:139.7730523,k:"커피",c:"카페"},
+  {n:"鮨 さんじ 赤坂",a:35.6739504,g:139.7370314,k:"스시",c:"식사"},
+  {n:"Depot",a:35.6822249,g:139.7674076,k:"카페",c:"카페"},
+  {n:"新橋 焼鳥 鳥つばめ",a:35.6652887,g:139.7553154,k:"야키토리",c:"식사"},
+  {n:"이세야쇼쿠도",a:35.7048635,g:139.6939475,k:"식당",c:"식사"},
+  {n:"Kanizanmai King Crab buffet",a:35.727857,g:139.713525,k:"게 요리",c:"식사"},
+  {n:"롯폰기힐스 일루미네이션",a:35.6592465,g:139.7299422,k:"관광 명소",c:"관광"},
+  {n:"시오도메",a:35.6628989,g:139.7599699,k:"역",c:"교통"},
+  {n:"Nishiazabu Shirukuya",a:35.6604355,g:139.7230231,k:"철판구이",c:"식사"},
+  {n:"ヘアセット&着付け専門店White 東京新宿店",a:35.6935846,g:139.7039072,k:"헤어·기모노",c:"기타"},
+  {n:"돈카츠 케이타",a:35.7036463,g:139.5957947,k:"돈까스",c:"식사"},
+  {n:"야마시로야 장난감 가게",a:35.711328,g:139.7753067,k:"장난감 가게",c:"쇼핑"},
+  {n:"카리나",a:35.7259525,g:139.603727,k:"샌드위치",c:"카페"}
+  ]
+};
+function loadMyList(){
+  const got = MYLIST.items.map(x => ({name:x.n, lat:x.a, lng:x.g, cat:x.c, kind:x.k}));
+  const added = addWish(got);
+  save(); drawWish(); drawMap();
+  const box = $('#wishBox');
+  if(box) box.innerHTML = `<div class="revbox"><div class="r" style="cursor:default">
+    ✅ <b>${added}곳</b>을 담았어요${added < got.length ? ` (이미 있던 ${got.length - added}곳은 그대로 두었어요)` : ''}
+    <br><span style="color:#9A95A8;font-size:12px">지도에 종류별 색깔 핀으로 떠요 🍜 ⛩ ☕</span>
+  </div></div>`;
+  toast(added ? `가볼 곳 ${added}곳을 담았어요 📍` : '이미 다 담겨 있어요 🙂');
+}
+
 /* ── 「가볼 곳」에 담기 ── */
 const wishList = () => (D.wish = D.wish || []);
 /* 같은 곳이면 합쳐요. 한쪽에만 좌표·메모가 있으면 채워 넣고요. */
 function addWish(items){
   const w = wishList();
   const nkey = s => String(s||'').toLowerCase().replace(/\s|·|,/g,'');
-  const ckey = x => x.lat ? `${(+x.lat).toFixed(3)},${(+x.lng).toFixed(3)}` : '';
+  const ckey = x => x.lat ? `${(+x.lat).toFixed(4)},${(+x.lng).toFixed(4)}` : '';
   const byName = new Map(), byCoord = new Map();
   w.forEach(x=>{ if(x.name) byName.set(nkey(x.name), x); if(ckey(x)) byCoord.set(ckey(x), x); });
 
@@ -2978,12 +3126,14 @@ function addWish(items){
       let touched = false;
       if(!old.lat && x.lat){ old.lat = +x.lat; old.lng = +x.lng; touched = true; }
       if(!old.note && x.note){ old.note = x.note; touched = true; }
+      if(!old.cat  && x.cat ){ old.cat  = x.cat;  old.kind = x.kind || old.kind; touched = true; }
       if(!old.url  && x.url ){ old.url  = x.url;  }
       if(touched){ merged++; if(ckey(old)) byCoord.set(ckey(old), old); }
       return;
     }
     const item = { id:'w'+Math.random().toString(36).slice(2,9), name: name || '이름 없는 곳',
-                   note:x.note||'', lat:x.lat??null, lng:x.lng??null, url:x.url||'', done:false };
+                   note:x.note||'', lat:x.lat??null, lng:x.lng??null, url:x.url||'', done:false,
+                   cat:x.cat||'', kind:x.kind||'' };
     w.push(item); added++;
     if(item.name) byName.set(nkey(item.name), item);
     if(ckey(item)) byCoord.set(ckey(item), item);
@@ -3071,6 +3221,7 @@ function wishRecord(id){
   openForm();
   $('#fPlace').value = w.name;
   if(w.note) $('#fTips').value = w.note;
+  if(w.cat){ form.cat = w.cat; markChips(); }
   if(w.lat){ form.lat = +w.lat; form.lng = +w.lng; form.addr = ''; coordInfo(); }
   w.done = true; save(false);
   toast('가볼 곳에서 가져왔어요 ✍️');
@@ -3079,7 +3230,9 @@ function wishRecord(id){
 function drawWish(){
   const b = $('#wishRes'); if(!b) return;
   const w = wishList();
-  $('#wishCount').textContent = w.length ? `${w.length}곳` : '';
+  const left = w.filter(x => !x.done).length, been = w.length - left;
+  $('#wishCount').textContent = w.length
+    ? `${left}곳${been ? ` · 다녀온 ${been}곳` : ''}` : '';
   if(!w.length){ b.innerHTML = ''; return; }
   const noGeo = w.filter(x => !x.lat).length;
   b.innerHTML =
@@ -3087,8 +3240,8 @@ function drawWish(){
                 📍 위치 없는 ${noGeo}곳 찾아주기</button>` : '') +
     `<div class="wishlist">` + w.map((x,i)=>`
       <div class="wrow${x.done?' done':''}">
-        <div class="n">${x.lat ? '📍' : '❓'} ${esc(x.name)}
-          ${x.note ? `<span class="s">${esc(x.note).slice(0,40)}</span>` : ''}</div>
+        <div class="n">${x.lat ? (x.cat ? cat(x.cat).e : '📍') : '❓'} ${esc(x.name)}
+          ${x.kind || x.note ? `<span class="s">${esc(x.kind || x.note).slice(0,40)}</span>` : ''}</div>
         <button class="btn sm" onclick="wishRecord('${x.id}')">기록</button>
         <button class="btn gray sm" onclick="delWish('${x.id}')">✕</button>
       </div>`).join('') + `</div>
