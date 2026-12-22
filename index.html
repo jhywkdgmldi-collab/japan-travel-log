@@ -243,11 +243,26 @@ textarea{resize:vertical;min-height:70px;line-height:1.65}
 .leaflet-popup-content{margin:12px 14px;font-family:inherit;font-size:13px;line-height:1.6}
 .leaflet-popup-content b{font-size:14.5px}
 .pin{
-  background:var(--magenta);color:#fff;width:28px;height:28px;border-radius:50% 50% 50% 3px;
+  background:linear-gradient(145deg,#9A8AE4,#6D5BC9);color:#fff;width:28px;height:28px;border-radius:50% 50% 50% 3px;
   transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;
   font-size:12px;font-weight:900;border:2.5px solid #fff;box-shadow:0 3px 7px rgba(0,0,0,.28);
 }
 .pin span{transform:rotate(45deg)}
+.pin.wish{
+  background:rgba(255,255,255,.92);color:#8B7BD8;width:26px;height:26px;
+  border:2.5px solid #B6A9EE;box-shadow:0 3px 7px rgba(107,92,190,.28);font-size:13px;
+}
+.cnt{margin-left:auto;font-size:12px;font-weight:800;color:#8B7BD8}
+.wishlist{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto}
+.wrow{
+  display:flex;align-items:center;gap:6px;padding:8px 10px;border-radius:14px;
+  background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.95);
+  box-shadow:var(--dew),0 2px 7px rgba(var(--tint),.05);
+}
+.wrow.done{opacity:.45}
+.wrow .n{flex:1;min-width:0;font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wrow .n .s{display:block;font-size:11px;font-weight:600;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.wrow .btn.sm{padding:6px 11px;font-size:12px;flex:0 0 auto}
 
 /* ── 정산 ── */
 .bigsum{text-align:center;padding:8px 0 14px}
@@ -358,6 +373,31 @@ pre.out{
     </div>
   </div>
   <div id="map"></div>
+  <div class="card" style="margin-top:12px">
+    <h3>📍 가볼 곳 <span class="cnt" id="wishCount"></span></h3>
+    <p class="muted" style="margin:0 0 11px">
+      구글맵에 <b>저장해둔 목록</b>을 그대로 가져올 수 있어요.
+      지도에 <b>빈 핀</b>으로 떠요. 실제로 다녀오시면 <b>「기록」</b>을 누르면 돼요.
+    </p>
+    <input type="file" id="wishFile" accept=".zip,.kmz,.kml,.csv,.json,.geojson,.txt" multiple hidden>
+    <div class="row">
+      <button class="btn blue sm" onclick="$('#wishFile').click()">📂 파일로 가져오기</button>
+      <button class="btn sec sm" onclick="pasteWish()">🔗 링크 붙여넣기</button>
+    </div>
+    <div id="wishBox" style="margin-top:10px"></div>
+    <div id="wishRes" style="margin-top:4px"></div>
+    <details style="margin-top:11px">
+      <summary class="muted" style="cursor:pointer;font-weight:700">어떤 파일을 넣으면 되나요?</summary>
+      <p class="muted" style="margin:8px 0 0">
+        <b>① 구글 테이크아웃</b> (takeout.google.com) → 「지도(내 장소)」 와 「저장됨」 선택 →
+        내려받은 <b>zip 파일을 통째로</b> 넣으시면 돼요. 압축 안 푸셔도 괜찮아요.<br><br>
+        <b>② 내 지도</b> (google.com/mymaps) → 지도 열기 → 점 3개 메뉴 → 「KML/KMZ로 내보내기」<br><br>
+        <b>③ 그냥 링크</b> — 구글맵에서 장소 공유해서 나온 링크를 붙여넣어도 돼요.<br><br>
+        좌표가 없는 목록(이름만 있는 CSV)이어도 괜찮아요. <b>이름으로 위치를 찾아드려요.</b>
+      </p>
+    </details>
+  </div>
+
   <div class="card" style="margin-top:12px">
     <h3>🌏 구글맵으로 넘기기</h3>
     <div class="row">
@@ -636,7 +676,7 @@ const CATS = [
 const PAYS = ['현금', '신용카드', '트래블카드', 'IC교통카드', '선결제'];
 
 let D = { title:'', start:'', end:'', rate:920, people:1, gkey:'', entries:[],
-          del:{}, mt:0, rateDay:'', sync:{ code:'', on:false, at:0, photos:true } };
+          del:{}, mt:0, rateDay:'', wish:[], sync:{ code:'', on:false, at:0, photos:true } };
 let todayRate = null;      // 오늘 자동으로 가져온 환율 {v, date}
 let editId = null;
 let form = { lat:null, lng:null, addr:'', cur:'JPY', cat:'식사', pay:'현금', photos:[], receipt:null };
@@ -696,6 +736,7 @@ async function load(){
   }
   if(got) D = Object.assign(D, got);
   D.del  = D.del  || {};
+  D.wish = D.wish || [];
   D.sync = Object.assign({ code:'', on:false, at:0, photos:true }, D.sync||{});
   D.entries.forEach(e=>{ if(!e.mt) e.mt = 1; });
 }
@@ -750,7 +791,7 @@ function syncPayload(){
   const keep = D.sync.photos !== false;
   return {
     title:D.title, start:D.start, end:D.end, rate:D.rate, people:D.people,
-    mt:D.mt||0, del:D.del||{},
+    mt:D.mt||0, del:D.del||{}, wish:D.wish||[],
     entries: D.entries.map(e => keep ? e : Object.assign({}, e, {photos:[], receipt:null}))
   };
 }
@@ -781,6 +822,22 @@ function mergeRemote(R){
     ['title','start','end','rate','people'].forEach(k=>{
       if(R[k] !== undefined && R[k] !== '' && R[k] !== null) D[k] = R[k];
     });
+  }
+
+  /* 가볼 곳도 기기끼리 합쳐요 (지운 건 되살리지 않게 최신 쪽을 따라요) */
+  if(Array.isArray(R.wish) && R.wish.length){
+    const mine = new Map((D.wish||[]).map(x=>[x.id, x]));
+    R.wish.forEach(x=>{
+      const old = mine.get(x.id);
+      if(!old) mine.set(x.id, x);
+      else{
+        if(!old.lat  && x.lat ){ old.lat = x.lat; old.lng = x.lng; }
+        if(!old.note && x.note) old.note = x.note;
+        old.done = old.done || x.done;
+      }
+    });
+    if((R.mt||0) > (D.mt||0)) D.wish = [...mine.values()];
+    else D.wish = (D.wish||[]).length ? [...mine.values()] : R.wish;
   }
 }
 
@@ -1014,6 +1071,7 @@ $$('nav.tabs .t').forEach(t => t.onclick = () => {
   window.scrollTo({top:0, behavior:'smooth'});
   if(t.dataset.p === 'map')   setTimeout(drawMap, 60);
   if(t.dataset.p === 'money') drawMoney();
+  if(t.dataset.p === 'map')   drawWish();
   if(t.dataset.p === 'share'){ drawExpDays(); drawExport(); }
   if(t.dataset.p === 'set')   storeInfo();
 });
@@ -2128,7 +2186,19 @@ function drawMap(){
   });
   if(pts.length>1)
     L.polyline(pts.map(e=>[e.lat,e.lng]),
-      {color:'#EC008C', weight:3, opacity:.6, dashArray:'7,7'}).addTo(layerGroup);
+      {color:'#8B7BD8', weight:3, opacity:.65, dashArray:'7,7'}).addTo(layerGroup);
+
+  /* 아직 안 간 곳 — 빈 핀 */
+  (D.wish||[]).filter(w=>w.lat && !w.done).forEach(w=>{
+    const icon = L.divIcon({html:`<div class="pin wish"><span>♡</span></div>`, className:'', iconSize:[26,26]});
+    L.marker([w.lat,w.lng],{icon}).addTo(layerGroup).bindPopup(
+      `<b>${esc(w.name)}</b><br>
+       <span style="color:#9A95A8">가볼 곳</span>
+       ${w.note?`<br>${esc(w.note)}`:''}<br>
+       <a href="javascript:wishRecord('${w.id}')">✍️ 여기 기록 남기기</a><br>
+       <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${w.lat},${w.lng}">구글지도에서 열기 →</a>`
+    );
+  });
 
   fitMap();
   setTimeout(()=>{ map.invalidateSize(); fitMap(); }, 250);
@@ -2572,6 +2642,10 @@ function backup(){
   dl(`여행기록_백업_${new Date().toISOString().slice(0,10)}.json`,
      JSON.stringify(D,null,2), 'application/json');
 }
+$('#wishFile').addEventListener('change', async ev=>{
+  const fs = [...ev.target.files]; ev.target.value='';
+  if(fs.length) await importWish(fs);
+});
 $('#impFile').addEventListener('change', ev=>{
   const f = ev.target.files[0]; if(!f) return;
   const fr = new FileReader();
@@ -2656,6 +2730,321 @@ $$('.sheet').forEach(s => s.addEventListener('click', ev => {
   if(ev.target === s) s.classList.remove('on');
 }));
 
+
+/* ══════════ 📍 가볼 곳 — 구글맵 저장목록 가져오기 ══════════ */
+/* 구글 테이크아웃 zip, 내 지도 KML/KMZ, CSV, JSON(GeoJSON), 그냥 링크 묶음까지 다 읽어요 */
+
+/* ── zip 풀기 (테이크아웃 zip, KMZ) ── */
+async function unzip(buf){
+  const dv = new DataView(buf), u8 = new Uint8Array(buf);
+  let eo = -1;
+  for(let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--){
+    if(dv.getUint32(i, true) === 0x06054b50){ eo = i; break; }
+  }
+  if(eo < 0) throw new Error('압축 파일을 읽지 못했어요');
+  const n   = dv.getUint16(eo + 10, true);
+  let   off = dv.getUint32(eo + 16, true);
+  if(off === 0xFFFFFFFF) throw new Error('너무 큰 압축 파일이에요. 안에 있는 파일만 꺼내서 넣어주세요');
+  const td = new TextDecoder(), out = [];
+  for(let k = 0; k < n; k++){
+    if(off + 46 > u8.length || dv.getUint32(off, true) !== 0x02014b50) break;
+    const method  = dv.getUint16(off + 10, true);
+    const csize   = dv.getUint32(off + 20, true);
+    const nameLen = dv.getUint16(off + 28, true);
+    const extLen  = dv.getUint16(off + 30, true);
+    const cmtLen  = dv.getUint16(off + 32, true);
+    const lho     = dv.getUint32(off + 42, true);
+    const name    = td.decode(u8.subarray(off + 46, off + 46 + nameLen));
+    if(lho + 30 <= u8.length && csize !== 0xFFFFFFFF){
+      const dataOff = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
+      out.push({ name, method, data: u8.subarray(dataOff, dataOff + csize) });
+    }
+    off += 46 + nameLen + extLen + cmtLen;
+  }
+  return out;
+}
+async function zipText(f){
+  if(f.method === 0) return new TextDecoder().decode(f.data);
+  if(typeof DecompressionStream === 'undefined') throw new Error('이 브라우저는 압축을 못 풀어요');
+  const s = new Blob([f.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return await new Response(s).text();
+}
+
+/* ── CSV 읽기 (따옴표 안의 쉼표도 안전하게) ── */
+function parseCSV(text){
+  const rows = []; let row = [], cur = '', q = false;
+  text = String(text).replace(/^\uFEFF/, '');
+  for(let i = 0; i < text.length; i++){
+    const c = text[i];
+    if(q){
+      if(c === '"'){ if(text[i+1] === '"'){ cur += '"'; i++; } else q = false; }
+      else cur += c;
+    }else if(c === '"') q = true;
+    else if(c === ',')  { row.push(cur); cur = ''; }
+    else if(c === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+    else if(c !== '\r') cur += c;
+  }
+  if(cur !== '' || row.length){ row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(v => String(v).trim()));
+}
+
+/* ── 구글맵 링크에서 좌표 꺼내기 ── */
+function coordFromUrl(u){
+  if(!u) return null;
+  const s = String(u); let m;
+  if((m = s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)))                 return [+m[1], +m[2]];
+  if((m = s.match(/[?&]query=(-?\d+\.\d+)(?:,|%2C)(-?\d+\.\d+)/i)))   return [+m[1], +m[2]];
+  if((m = s.match(/[?&](?:ll|q|center|daddr)=(-?\d+\.\d+),(-?\d+\.\d+)/i))) return [+m[1], +m[2]];
+  if((m = s.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)))                     return [+m[1], +m[2]];
+  return null;
+}
+function nameFromUrl(u){
+  const m = String(u||'').match(/\/maps\/place\/([^/@?]+)/);
+  if(!m) return '';
+  try{ return decodeURIComponent(m[1].replace(/\+/g,' ')).trim(); }catch(e){ return ''; }
+}
+
+/* ── 어떤 모양이든 이름·메모·좌표를 찾아내요 ── */
+const NAME_KEYS = ['title','name','business name','제목','이름','장소','place','label'];
+const NOTE_KEYS = ['note','comment','description','메모','설명','비고'];
+const URL_KEYS  = ['url','google maps url','link','주소링크','링크'];
+function digName(o){
+  for(const k of Object.keys(o||{}))
+    if(NAME_KEYS.includes(k.toLowerCase().trim()) && String(o[k]).trim()) return String(o[k]).trim();
+  return '';
+}
+function digBy(o, keys){
+  for(const k of Object.keys(o||{}))
+    if(keys.includes(k.toLowerCase().trim()) && String(o[k]).trim()) return String(o[k]).trim();
+  return '';
+}
+function digCoord(o){
+  if(!o || typeof o !== 'object') return null;
+  const lat = o.Latitude ?? o.latitude ?? o.lat ?? o.Lat;
+  const lng = o.Longitude ?? o.longitude ?? o.lng ?? o.lon ?? o.Lng;
+  if(lat != null && lng != null && isFinite(+lat) && isFinite(+lng)) return [+lat, +lng];
+  for(const v of Object.values(o)){
+    if(v && typeof v === 'object'){ const r = digCoord(v); if(r) return r; }
+  }
+  return null;
+}
+
+/* ── 형식별 읽기 ── */
+function readKML(text){
+  const doc = new DOMParser().parseFromString(text, 'text/xml');
+  return [...doc.getElementsByTagName('Placemark')].map(p=>{
+    const g = t => p.getElementsByTagName(t)[0]?.textContent?.trim() || '';
+    const c = (p.getElementsByTagName('coordinates')[0]?.textContent || '').trim().split(/[\s,]+/);
+    const lng = +c[0], lat = +c[1];
+    return { name: g('name'), note: g('description').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim(),
+             lat: isFinite(lat)?lat:null, lng: isFinite(lng)?lng:null, url:'' };
+  }).filter(x => x.name || x.lat);
+}
+function readJSON(text){
+  let j; try{ j = JSON.parse(text); }catch(e){ return []; }
+  const arr = Array.isArray(j) ? j : (j.features || j.items || j.places || []);
+  return arr.map(f=>{
+    const pr  = f.properties || f;
+    const geo = f.geometry?.coordinates;
+    let lat = null, lng = null;
+    if(Array.isArray(geo) && geo.length >= 2 && isFinite(+geo[0])){ lng = +geo[0]; lat = +geo[1]; }
+    if(lat == null){ const c = digCoord(pr); if(c){ lat = c[0]; lng = c[1]; } }
+    const url  = digBy(pr, URL_KEYS);
+    if(lat == null){ const c = coordFromUrl(url); if(c){ lat = c[0]; lng = c[1]; } }
+    return { name: digName(pr) || digName(pr.Location||{}) || nameFromUrl(url),
+             note: digBy(pr, NOTE_KEYS), lat, lng, url };
+  }).filter(x => x.name || x.lat);
+}
+function readCSVPlaces(text){
+  const rows = parseCSV(text);
+  if(!rows.length) return [];
+  const head = rows[0].map(h => h.toLowerCase().trim());
+  const hasHead = head.some(h => NAME_KEYS.includes(h) || URL_KEYS.includes(h));
+  const body = hasHead ? rows.slice(1) : rows;
+  const idx = keys => head.findIndex(h => keys.includes(h));
+  const iN = hasHead ? idx(NAME_KEYS) : 0;
+  const iT = hasHead ? idx(NOTE_KEYS) : -1;
+  const iU = hasHead ? idx(URL_KEYS)  : -1;
+  return body.map(r=>{
+    const url  = (iU >= 0 ? r[iU] : r.find(v => /https?:\/\//.test(v))) || '';
+    const c    = coordFromUrl(url);
+    const name = (iN >= 0 ? r[iN] : '') || nameFromUrl(url);
+    return { name: String(name||'').trim(), note: (iT >= 0 ? r[iT] : '') || '',
+             lat: c ? c[0] : null, lng: c ? c[1] : null, url };
+  }).filter(x => x.name || x.lat);
+}
+function readLinks(text){
+  const out = [];
+  String(text).split(/[\s,]+/).filter(u => /^https?:\/\//.test(u)).forEach(u=>{
+    const c = coordFromUrl(u);
+    out.push({ name: nameFromUrl(u), note:'', lat: c?c[0]:null, lng: c?c[1]:null, url:u });
+  });
+  return out;
+}
+
+/* ── 파일 하나를 읽어서 장소 목록으로 ── */
+async function readPlaceText(name, text){
+  const n = name.toLowerCase();
+  if(n.endsWith('.kml')) return readKML(text);
+  if(n.endsWith('.csv')) return readCSVPlaces(text);
+  if(n.endsWith('.json') || n.endsWith('.geojson')) return readJSON(text);
+  /* 확장자를 못 믿을 땐 내용으로 판단해요 */
+  if(/<kml|<Placemark/i.test(text)) return readKML(text);
+  if(/^\s*[[{]/.test(text))         return readJSON(text);
+  if(/https?:\/\//.test(text) && !text.includes(','))  return readLinks(text);
+  const byCsv = readCSVPlaces(text);
+  return byCsv.length ? byCsv : readLinks(text);
+}
+async function readPlaceFile(file){
+  const n = file.name.toLowerCase();
+  if(n.endsWith('.zip') || n.endsWith('.kmz')){
+    const entries = await unzip(await file.arrayBuffer());
+    const want = entries.filter(e => /\.(kml|csv|json|geojson)$/i.test(e.name) && !e.name.endsWith('/'));
+    let all = [];
+    for(const e of want){
+      try{ all = all.concat(await readPlaceText(e.name, await zipText(e))); }catch(_){}
+    }
+    return all;
+  }
+  return await readPlaceText(file.name, await file.text());
+}
+
+/* ── 「가볼 곳」에 담기 ── */
+const wishList = () => (D.wish = D.wish || []);
+/* 같은 곳이면 합쳐요. 한쪽에만 좌표·메모가 있으면 채워 넣고요. */
+function addWish(items){
+  const w = wishList();
+  const nkey = s => String(s||'').toLowerCase().replace(/\s|·|,/g,'');
+  const ckey = x => x.lat ? `${(+x.lat).toFixed(3)},${(+x.lng).toFixed(3)}` : '';
+  const byName = new Map(), byCoord = new Map();
+  w.forEach(x=>{ if(x.name) byName.set(nkey(x.name), x); if(ckey(x)) byCoord.set(ckey(x), x); });
+
+  let added = 0, merged = 0;
+  items.forEach(x=>{
+    const name = (x.name || '').trim();
+    if(!name && !x.lat) return;
+    const old = (name && byName.get(nkey(name))) || (ckey(x) && byCoord.get(ckey(x))) || null;
+    if(old){
+      let touched = false;
+      if(!old.lat && x.lat){ old.lat = +x.lat; old.lng = +x.lng; touched = true; }
+      if(!old.note && x.note){ old.note = x.note; touched = true; }
+      if(!old.url  && x.url ){ old.url  = x.url;  }
+      if(touched){ merged++; if(ckey(old)) byCoord.set(ckey(old), old); }
+      return;
+    }
+    const item = { id:'w'+Math.random().toString(36).slice(2,9), name: name || '이름 없는 곳',
+                   note:x.note||'', lat:x.lat??null, lng:x.lng??null, url:x.url||'', done:false };
+    w.push(item); added++;
+    if(item.name) byName.set(nkey(item.name), item);
+    if(ckey(item)) byCoord.set(ckey(item), item);
+  });
+  addWish.merged = merged;
+  return added;
+}
+
+async function importWish(files){
+  const box = $('#wishBox');
+  const say = t => box.innerHTML = `<div class="revbox"><div class="r" style="cursor:default">${t}</div></div>`;
+  let got = [];
+  try{
+    for(let i = 0; i < files.length; i++){
+      say(`파일 ${files.length}개 중 ${i+1}번째를 읽는 중이에요…`);
+      got = got.concat(await readPlaceFile(files[i]));
+    }
+  }catch(e){
+    say(`🥲 읽지 못했어요 — ${esc(e.message)}<br>
+         <span style="color:#9A95A8;font-size:12px">구글 테이크아웃 zip, 내 지도 KML/KMZ, CSV, JSON 을 넣어주세요</span>`);
+    return;
+  }
+  if(!got.length){
+    say(`🥲 장소를 하나도 못 찾았어요<br>
+         <span style="color:#9A95A8;font-size:12px">저장목록이 들어 있는 파일이 맞는지 확인해 주세요</span>`);
+    return;
+  }
+  const added = addWish(got);
+  save(); drawWish(); drawMap();
+  const noGeo = wishList().filter(x => !x.lat).length;
+  const dup = got.length - added;
+  say(`✅ <b>${added}곳</b>을 담았어요${dup>0?` (같은 곳 ${dup}곳은 하나로 합쳤어요)`:''}
+       ${noGeo ? `<br><span style="color:#C08A4E;font-size:12px">${noGeo}곳은 좌표가 없어요 — 아래 「위치 찾아주기」를 눌러주세요</span>` : ''}`);
+  toast(`가볼 곳 ${added}개를 담았어요 📍`);
+}
+
+/* ── 좌표 없는 곳의 위치를 이름으로 찾아줘요 ── */
+let geoStop = false;
+async function fillWishGeo(){
+  const todo = wishList().filter(x => !x.lat).slice(0, 80);
+  if(!todo.length){ toast('좌표가 없는 곳이 없어요 🙂'); return; }
+  geoStop = false;
+  const box = $('#wishBox');
+  let ok = 0;
+  for(let i = 0; i < todo.length; i++){
+    if(geoStop) break;
+    box.innerHTML = `<div class="revbox"><div class="r" style="cursor:default">
+      위치를 찾는 중이에요 — ${todo.length}곳 중 ${i+1}번째 (<b>${esc(todo[i].name)}</b>)<br>
+      <span style="color:#9A95A8;font-size:12px">지도 서버에 부담을 안 주려고 천천히 해요</span>
+      <button class="btn gray sm" style="margin-top:8px" onclick="geoStop=true">그만하기</button>
+    </div></div>`;
+    const q  = todo[i].name;
+    const ja = jaName(q);
+    let r = await nomi(q, true);
+    if(!r.length && ja) r = await nomi(ja, true);
+    if(!r.length)       r = await photon(ja || q);
+    if(r.length){ todo[i].lat = +r[0].lat; todo[i].lng = +r[0].lon; ok++; }
+    await new Promise(z => setTimeout(z, 1100));
+  }
+  save(); drawWish(); drawMap();
+  $('#wishBox').innerHTML = `<div class="revbox"><div class="r" style="cursor:default">
+    ✅ ${ok}곳의 위치를 찾았어요${ok < todo.length ? ` · ${todo.length-ok}곳은 못 찾았어요` : ''}</div></div>`;
+}
+
+function pasteWish(){
+  const t = prompt('구글맵 링크를 붙여넣어 주세요 (여러 개면 줄바꿈으로 나눠서)');
+  if(!t) return;
+  const got = readLinks(t);
+  if(!got.length){ toast('구글맵 링크를 찾지 못했어요'); return; }
+  const added = addWish(got);
+  save(); drawWish(); drawMap();
+  toast(`${added}곳 담았어요 📍`);
+}
+function delWish(id){
+  D.wish = wishList().filter(x => x.id !== id);
+  save(); drawWish(); drawMap();
+}
+function clearWish(){
+  if(!confirm('가볼 곳을 전부 지울까요?\n(남긴 기록은 그대로 있어요)')) return;
+  D.wish = []; save(); drawWish(); drawMap(); toast('비웠어요');
+}
+/* 실제로 다녀왔을 때 — 한 번 누르면 기록으로 */
+function wishRecord(id){
+  const w = wishList().find(x => x.id === id); if(!w) return;
+  openForm();
+  $('#fPlace').value = w.name;
+  if(w.note) $('#fTips').value = w.note;
+  if(w.lat){ form.lat = +w.lat; form.lng = +w.lng; form.addr = ''; coordInfo(); }
+  w.done = true; save(false);
+  toast('가볼 곳에서 가져왔어요 ✍️');
+}
+
+function drawWish(){
+  const b = $('#wishRes'); if(!b) return;
+  const w = wishList();
+  $('#wishCount').textContent = w.length ? `${w.length}곳` : '';
+  if(!w.length){ b.innerHTML = ''; return; }
+  const noGeo = w.filter(x => !x.lat).length;
+  b.innerHTML =
+    (noGeo ? `<button class="btn sec sm full" style="margin:4px 0 9px" onclick="fillWishGeo()">
+                📍 위치 없는 ${noGeo}곳 찾아주기</button>` : '') +
+    `<div class="wishlist">` + w.map((x,i)=>`
+      <div class="wrow${x.done?' done':''}">
+        <div class="n">${x.lat ? '📍' : '❓'} ${esc(x.name)}
+          ${x.note ? `<span class="s">${esc(x.note).slice(0,40)}</span>` : ''}</div>
+        <button class="btn sm" onclick="wishRecord('${x.id}')">기록</button>
+        <button class="btn gray sm" onclick="delWish('${x.id}')">✕</button>
+      </div>`).join('') + `</div>
+    <button class="btn danger sm full" style="margin-top:9px" onclick="clearWish()">전부 비우기</button>`;
+}
+
 /* ══════════ 📲 홈 화면 앱으로 쓰기 (인터넷 없어도 열려요) ══════════ */
 let installEvt = null;
 const standalone = () => window.matchMedia('(display-mode: standalone)').matches
@@ -2714,7 +3103,7 @@ function drawInstall(){
 /* ══════════ 시작 ══════════ */
 (async ()=>{
   await load();
-  buildChips(); syncSettings(); renderAll(); drawWarn(); storeInfo(); drawSync(); drawInstall();
+  buildChips(); syncSettings(); renderAll(); drawWarn(); storeInfo(); drawSync(); drawInstall(); drawWish();
   fetchRate(false); keepStorage();
   if(D.sync.on && D.sync.code){ syncBadge('busy'); syncPull(true); }
 })();
