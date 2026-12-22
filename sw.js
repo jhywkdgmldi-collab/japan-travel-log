@@ -3,7 +3,7 @@
    - 지도·글꼴 같은 바깥 파일: 한 번 받아두고 계속 재사용
    - 지도 타일: 본 적 있는 곳은 비행기모드에서도 보여요 */
 
-const V      = 'v5';
+const V      = 'v6';
 const SHELL  = 'shell-' + V;     // 앱 화면
 const ASSET  = 'asset-' + V;     // 지도·글꼴 라이브러리
 const TILE   = 'tile-' + V;      // 지도 그림 조각

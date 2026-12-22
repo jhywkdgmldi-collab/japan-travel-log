@@ -585,6 +585,7 @@ pre.out{
           <input type="number" id="fRate" step="0.1" style="flex:2">
           <button class="btn sec sm" style="flex:1" onclick="fetchRate(true,'form')">오늘 환율</button>
         </div>
+        <div class="muted" id="fRateNote" style="margin-top:6px"></div>
       </div>
       <div class="muted" id="fConv" style="margin-top:8px">＝ 0원</div>
 
@@ -1028,7 +1029,11 @@ async function fetchRate(loud, target){
       }
     }
     if(loud){
-      if(target === 'form'){ $('#fRate').value = v; conv(); toast(`오늘 환율 ${v}원 넣었어요 💱`); }
+      if(target === 'form'){
+        rateTouched = true; $('#fRate').value = v; conv();
+        $('#fRateNote').innerHTML = `📅 오늘(${date}) 고시 환율을 넣었어요`;
+        toast(`오늘 환율 ${v}원 넣었어요 💱`);
+      }
       else { $('#sRate').value = v; D.rate = v; save(); renderAll(); toast(`기본 환율을 ${v}원으로 맞췄어요 💱`); }
     }
   }catch(e){
@@ -1203,7 +1208,7 @@ function buildChips(){
   $('#fPay').innerHTML = PAYS.map(p=>`<div class="chip blue" data-v="${p}">${p}</div>`).join('');
   $$('#fCat .chip').forEach(c=>c.onclick=()=>{ form.cat=c.dataset.v; markChips(); });
   $$('#fPay .chip').forEach(c=>c.onclick=()=>{ form.pay=c.dataset.v; markChips(); });
-  $$('#fCur .chip').forEach(c=>c.onclick=()=>{ form.cur=c.dataset.c; markChips(); conv(); });
+  $$('#fCur .chip').forEach(c=>c.onclick=()=>{ form.cur=c.dataset.c; markChips(); conv(); dateRate(); });
 }
 function markChips(){
   $$('#fCat .chip').forEach(c=>{
@@ -1224,7 +1229,48 @@ function conv(){
     : `＝ <b style="color:var(--magenta)">${nf(v)}원</b> <span style="opacity:.7">(원화로 입력됨)</span>`;
 }
 $('#fAmt').addEventListener('input', conv);
-$('#fRate').addEventListener('input', conv);
+/* 직접 고치신 환율은 건드리지 않아요 */
+let rateTouched = false;
+$('#fRate').addEventListener('input', ()=>{ rateTouched = true; conv(); });
+
+/* ── 적어 넣은 날짜의 환율로 맞춰줘요 (며칠 지나서 적을 때) ── */
+const rateCache = {};                 // 날짜별로 한 번만 받아와요
+async function rateOnDate(d){
+  if(rateCache[d] !== undefined) return rateCache[d];
+  try{
+    const r = await fetch(`https://api.frankfurter.dev/v1/${d}?base=JPY&symbols=KRW`);
+    const j = await r.json();
+    if(!j?.rates?.KRW) throw 0;
+    const v = Math.round(j.rates.KRW * 100 * 10) / 10;
+    return (rateCache[d] = { v, date: j.date });     // 주말이면 직전 평일 고시가 와요
+  }catch(e){ return (rateCache[d] = null); }
+}
+async function dateRate(){
+  const note = $('#fRateNote'); if(!note) return;
+  const d = $('#fDate').value;
+  const today = new Date().toISOString().slice(0,10);
+  if(!d || form.cur !== 'JPY'){ note.textContent = ''; return; }
+
+  if(d === today){
+    if(!rateTouched && todayRate){ $('#fRate').value = todayRate.v; conv(); }
+    note.innerHTML = todayRate
+      ? `오늘 환율이에요 (${todayRate.date} 고시)`
+      : '';
+    return;
+  }
+  note.textContent = `${d.slice(5).replace('-','월 ')}일 환율을 찾는 중이에요…`;
+  const got = await rateOnDate(d);
+  if($('#fDate').value !== d) return;                 // 그 사이 또 바꾸셨으면 그만
+  if(!got){
+    note.innerHTML = `<span style="color:#C08A4E">그날 환율을 못 받아왔어요 — 지금 값 그대로 써요</span>`;
+    return;
+  }
+  if(!rateTouched){ $('#fRate').value = got.v; conv(); }
+  note.innerHTML = `📅 <b>${got.date}</b> 고시 환율 <b>100엔 = ${got.v}원</b>`
+    + (got.date !== d ? ` <span style="opacity:.75">(${d}은 고시가 없어 직전 평일 값이에요)</span>` : '')
+    + (rateTouched ? ` <span style="opacity:.75">· 직접 넣으신 값을 그대로 둘게요</span>` : '');
+}
+$('#fDate').addEventListener('change', dateRate);
 
 function openForm(id){
   editId = id || null;
@@ -1234,6 +1280,7 @@ function openForm(id){
     $('#fTitle').textContent = '기록 수정';
     $('#fPlace').value = e.place; $('#fAmt').value = e.amt||'';
     $('#fRate').value  = rateOf(e);
+    rateTouched = true;                 // 적어둔 그때 환율을 그대로 지켜요
     $('#fTag').value   = e.tag||'';
     $('#fTips').value  = e.tips||'';
     $('#fNote').value  = e.note||''; $('#fDate').value = e.date; $('#fTime').value = e.time;
@@ -1243,6 +1290,7 @@ function openForm(id){
     $('#fTitle').textContent = '새 기록';
     $('#fPlace').value=''; $('#fAmt').value=''; $('#fNote').value='';
     $('#fTag').value=''; $('#fTips').value='';
+    rateTouched = false;
     $('#fRate').value = todayRate ? todayRate.v : baseRate();
     $('#fDate').value = todayInTrip() || now.toISOString().slice(0,10);
     $('#fTime').value = String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
@@ -1253,7 +1301,9 @@ function openForm(id){
   if(_rcptSrc){ URL.revokeObjectURL(_rcptSrc); _rcptSrc=null; }
   markChips(); conv(); coordInfo(); drawThumbs();
   $('#btnFetchRev').style.display = D.gkey ? '' : 'none';
+  $('#fRateNote').textContent = '';
   $('#sheet').classList.add('on');
+  dateRate();
 }
 function todayInTrip(){
   const t = new Date().toISOString().slice(0,10);
